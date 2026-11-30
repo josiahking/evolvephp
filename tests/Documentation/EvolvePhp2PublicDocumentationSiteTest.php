@@ -30,13 +30,14 @@ final class EvolvePhp2PublicDocumentationSiteTest extends TestCase
             'website/docs/next/packages/monolog.md',
             'website/docs/next/packages/symfony-validator.md',
             'website/docs/next/packages/symfony-rate-limiter.md',
+            'website/docs/next/packages/brick-money.md',
             'website/docs/next/project/documentation-versioning.md',
             'website/docs/versions/index.md',
         ] as $path) {
             self::assertFileExists($this->root . '/' . $path, $path);
         }
 
-        self::assertCount(27, $this->nextPages());
+        self::assertCount(28, $this->nextPages());
         self::assertFileDoesNotExist($this->root . '/website/package.json');
         self::assertFileDoesNotExist($this->root . '/website/docusaurus.config.ts');
         self::assertFileDoesNotExist($this->root . '/website/docs/versions/2.0.0-alpha.1');
@@ -174,6 +175,15 @@ final class EvolvePhp2PublicDocumentationSiteTest extends TestCase
             'Symfony\Component\RateLimiter\Storage\StorageInterface',
         ];
         $seenOptionalRateLimiterImports = [];
+        $optionalBrickMoneyImports = [
+            'Brick\Math\RoundingMode',
+            'Brick\Money\AllocationMode',
+            'Brick\Money\Money',
+            'Brick\Money\SplitMode',
+            'Brick\Money\CurrencyConverter',
+            'Brick\Money\ExchangeRateProvider\ConfigurableProvider',
+        ];
+        $seenOptionalBrickMoneyImports = [];
         foreach ($this->nextPages() as $path) {
             $content = file_get_contents($path);
             self::assertIsString($content);
@@ -206,6 +216,11 @@ final class EvolvePhp2PublicDocumentationSiteTest extends TestCase
                         $seenOptionalRateLimiterImports[$symbol] = true;
                         continue;
                     }
+                    if (str_ends_with(str_replace(DIRECTORY_SEPARATOR, '/', $path), '/website/docs/next/packages/brick-money.md')
+                        && in_array($symbol, $optionalBrickMoneyImports, true)) {
+                        $seenOptionalBrickMoneyImports[$symbol] = true;
+                        continue;
+                    }
                     self::assertTrue(
                         class_exists($symbol) || interface_exists($symbol)
                         || trait_exists($symbol) || enum_exists($symbol),
@@ -218,6 +233,7 @@ final class EvolvePhp2PublicDocumentationSiteTest extends TestCase
         self::assertEqualsCanonicalizing($optionalMonologImports, array_keys($seenOptionalMonologImports));
         self::assertEqualsCanonicalizing($optionalValidatorImports, array_keys($seenOptionalValidatorImports));
         self::assertEqualsCanonicalizing($optionalRateLimiterImports, array_keys($seenOptionalRateLimiterImports));
+        self::assertEqualsCanonicalizing($optionalBrickMoneyImports, array_keys($seenOptionalBrickMoneyImports));
         self::assertGreaterThanOrEqual(10, $checked);
     }
 
@@ -343,6 +359,29 @@ final class EvolvePhp2PublicDocumentationSiteTest extends TestCase
         }
     }
 
+    public function testBrickMoneyOptionalGuideHasIsolatedConsumerVerification(): void
+    {
+        $guide = $this->read('website/docs/next/packages/brick-money.md');
+        $config = $this->read('website/mkdocs.yml');
+        $overview = $this->read('website/docs/next/packages/overview.md');
+        self::assertSame(1, substr_count($config, 'next/packages/brick-money.md'));
+        self::assertStringContainsString('[Brick/Money compatibility](brick-money.md)', $overview);
+        self::assertStringContainsString('37 first-party source packages', $overview);
+        self::assertStringNotContainsString('| [brick-money]', $overview);
+        foreach (['brick/money:0.15.2', 'Money::ofMinor', 'RoundingMode', 'AllocationMode',
+            'SplitMode', 'ServiceLifetime::Execution', 'EVOLVE_BRICK_MONEY_CONSUMER_AUTOLOAD'] as $required) {
+            self::assertStringContainsString($required, $guide);
+        }
+        $fixture = $this->read('tools/fixtures/brick-money-consumer.php');
+        foreach (['Money::of(', 'Money::ofMinor(', 'allocate(', 'split('] as $required) {
+            self::assertStringContainsString($required, $fixture);
+        }
+        $validator = $this->read('tools/validate-brick-money-compatibility.php');
+        foreach (['InstalledVersions', 'CurrencyMismatchException', 'RoundingNecessaryException',
+            'ExecutionScopeClosed'] as $required) {
+            self::assertStringContainsString($required, $validator);
+        }
+    }
     /** @return list<string> */
     private function nextPages(): array
     {

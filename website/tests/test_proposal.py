@@ -18,7 +18,7 @@ class MkDocsProposalTests(unittest.TestCase):
 
     def test_content_integrity(self):
         pages = list((DOCS / "next").rglob("*.md"))
-        self.assertEqual(27, len(pages))
+        self.assertEqual(28, len(pages))
         self.assertTrue((DOCS / "next/packages/symfony-rate-limiter.md").exists())
         self.assertEqual(1, (ROOT / "mkdocs.yml").read_text(encoding="utf-8").count("next/packages/symfony-rate-limiter.md"))
         self.assertTrue((DOCS / "next/packages/redis.md").exists())
@@ -99,6 +99,22 @@ class MkDocsProposalTests(unittest.TestCase):
         for required in ("EVOLVE_RATE_LIMITER_CONSUMER_AUTOLOAD", "StorageInterface", "ExecutionScopeClosed", "Retry-After"):
             self.assertIn(required, validator)
 
+    def test_brick_money_optional_guide(self):
+        config = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
+        overview = (DOCS / "next/packages/overview.md").read_text(encoding="utf-8")
+        guide = (DOCS / "next/packages/brick-money.md").read_text(encoding="utf-8")
+        fixture = (ROOT.parent / "tools/fixtures/brick-money-consumer.php").read_text(encoding="utf-8")
+        validator = (ROOT.parent / "tools/validate-brick-money-compatibility.php").read_text(encoding="utf-8")
+        self.assertEqual(1, config.count("next/packages/brick-money.md"))
+        self.assertIn("[Brick/Money compatibility](brick-money.md)", overview)
+        self.assertIn('37 first-party source packages', overview)
+        self.assertNotIn("| [brick-money]", overview)
+        for required in ("brick/money:0.15.2", "Money::ofMinor", "RoundingMode", "AllocationMode", "SplitMode", "ServiceLifetime::Execution", "EVOLVE_BRICK_MONEY_CONSUMER_AUTOLOAD"):
+            self.assertIn(required, guide)
+        for required in ("Money::of(", "Money::ofMinor(", "allocate(", "split("):
+            self.assertIn(required, fixture)
+        for required in ("InstalledVersions", "CurrencyMismatchException", "RoundingNecessaryException", "ExecutionScopeClosed"):
+            self.assertIn(required, validator)
     def test_monolog_optional_guide(self):
         config = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
         overview = (DOCS / "next/packages/overview.md").read_text(encoding="utf-8")

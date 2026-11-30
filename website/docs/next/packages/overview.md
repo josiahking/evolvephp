@@ -6,7 +6,7 @@ sidebar_position: 1
 
 # Package overview
 
-The current 2.x source declares the following first-party packages in [release-packages.json](https://github.com/josiahking/evolvephp/blob/2.x/release-packages.json). This is a source map, **not** a statement that packages are independently published. Every linked README describes a package's implemented scope and limits.
+The current 2.x source declares 37 first-party source packages in [release-packages.json](https://github.com/josiahking/evolvephp/blob/2.x/release-packages.json). This is a source map, **not** a statement that packages are independently published. Every linked README describes a package's implemented scope and limits.
 
 ## Foundation and application composition
 
@@ -55,6 +55,6 @@ The [repository package index](https://github.com/josiahking/evolvephp/blob/2.x/
 
 ## Current guides
 
-This v1 manual has focused [MCP](mcp.md), [Audit Log](audit-log.md), [Redis PSR-16 compatibility](redis.md), [Symfony Mailer compatibility](symfony-mailer.md), [Monolog PSR-3 compatibility](monolog.md), [Symfony Validator compatibility](symfony-validator.md), [Symfony Rate Limiter compatibility](symfony-rate-limiter.md), [Webhooks](webhooks.md), and [API Keys](api-keys.md) guides and guides for selected foundations and modernization features. Redis, Symfony Mailer, Monolog, Symfony Validator and Symfony Rate Limiter are optional upstream integrations with application-owned registration; none is a first-party EvolvePHP package. The package list above remains a source map; it does not promise a full tutorial for every first-party package.
+This v1 manual has focused [MCP](mcp.md), [Audit Log](audit-log.md), [Redis PSR-16 compatibility](redis.md), [Symfony Mailer compatibility](symfony-mailer.md), [Monolog PSR-3 compatibility](monolog.md), [Symfony Validator compatibility](symfony-validator.md), [Symfony Rate Limiter compatibility](symfony-rate-limiter.md), [Brick/Money compatibility](brick-money.md), [Webhooks](webhooks.md), and [API Keys](api-keys.md) guides and guides for selected foundations and modernization features. Redis, Symfony Mailer, Monolog, Symfony Validator, Symfony Rate Limiter and Brick/Money are optional upstream integrations with application-owned registration; none is a first-party EvolvePHP package. The package list above remains a source map; it does not promise a full tutorial for every first-party package.
 
 MCP operational events are disabled by default. Hosts may wire safe normalized events to Observe telemetry or Insight local diagnostics without adding package dependency cycles.
