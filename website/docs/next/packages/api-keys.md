@@ -9,6 +9,8 @@ The experimental evolvephp/api-keys package is available as local source for PHP
 
 Install through a local Composer path repository that includes this package and its first-party dependencies. The package directly requires Contracts, Database Contracts, I18n, Migration, Module, and PSR Container. Run ApiKeysMigrationContributor through the host migration runner before use. Registration and boot never execute SQL. The migration requests database transaction mode; DDL rollback beyond the tested SQLite adapter is unverified, so hosts must check their database before applying it.
 
+The host explicitly selects `ApiKeysMigrationContributor` for `MigrationRegistry::fromContributors()`, separately from registering `ApiKeysModule`. Omitting a previously applied contributor retains the key table, key data and durable history; its applied record becomes orphaned and does not block unrelated pending work. Re-enabling the unchanged definition recognizes it as applied without rerunning SQL. Keep applied identities, order and checksums immutable and add a new api-keys-owned migration for an upgrade. Changed applied order or checksum is drift and blocks execution. Database transaction mode cannot guarantee DDL rollback on every provider. A successful action followed by a failed history write leaves an uncertain, terminal runner outcome; reconcile schema, key data and history before retrying. There is no automatic rollback or destructive schema uninstallation.
+
 ## Host registration
 
 The host supplies DatabaseConnection and an implementation of ApiKeyAccessPolicy in its container. The policy decides canIssue() and canRevoke() for each actor, principal and tenant; there is no default grant. Construct an explicit module definition using the existing Module SDK:
