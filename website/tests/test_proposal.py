@@ -18,7 +18,7 @@ class MkDocsProposalTests(unittest.TestCase):
 
     def test_content_integrity(self):
         pages = list((DOCS / "next").rglob("*.md"))
-        self.assertEqual(28, len(pages))
+        self.assertEqual(30, len(pages))
         self.assertTrue((DOCS / "next/packages/symfony-rate-limiter.md").exists())
         self.assertEqual(1, (ROOT / "mkdocs.yml").read_text(encoding="utf-8").count("next/packages/symfony-rate-limiter.md"))
         self.assertTrue((DOCS / "next/packages/redis.md").exists())
@@ -131,6 +131,23 @@ class MkDocsProposalTests(unittest.TestCase):
         self.assertTrue(validator.is_file())
         self.assertIn("EVOLVE_MONOLOG_CONSUMER_AUTOLOAD", validator.read_text(encoding="utf-8"))
 
+    def test_uuid_and_guzzle_optional_guides(self):
+        config = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
+        overview = (DOCS / "next/packages/overview.md").read_text(encoding="utf-8")
+        for slug, package, variable in (
+            ("ramsey-uuid", "ramsey/uuid:4.10.0", "EVOLVE_RAMSEY_UUID_CONSUMER_AUTOLOAD"),
+            ("guzzle", "guzzlehttp/guzzle:8.2.0", "EVOLVE_GUZZLE_CONSUMER_AUTOLOAD"),
+        ):
+            guide = (DOCS / f"next/packages/{slug}.md").read_text(encoding="utf-8")
+            fixture = ROOT.parent / f"tools/fixtures/{slug}-consumer.php"
+            validator = ROOT.parent / f"tools/validate-{slug}-compatibility.php"
+            self.assertEqual(1, config.count(f"next/packages/{slug}.md"))
+            self.assertIn(f"({slug}.md)", overview)
+            self.assertNotIn(f"| [{slug}]", overview)
+            self.assertIn(package, guide)
+            self.assertIn(variable, guide)
+            self.assertTrue(fixture.is_file())
+            self.assertIn(variable, validator.read_text(encoding="utf-8"))
     def test_relative_links(self):
         for page in DOCS.rglob("*.md"):
             text = page.read_text(encoding="utf-8")

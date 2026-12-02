@@ -31,13 +31,15 @@ final class EvolvePhp2PublicDocumentationSiteTest extends TestCase
             'website/docs/next/packages/symfony-validator.md',
             'website/docs/next/packages/symfony-rate-limiter.md',
             'website/docs/next/packages/brick-money.md',
+            'website/docs/next/packages/ramsey-uuid.md',
+            'website/docs/next/packages/guzzle.md',
             'website/docs/next/project/documentation-versioning.md',
             'website/docs/versions/index.md',
         ] as $path) {
             self::assertFileExists($this->root . '/' . $path, $path);
         }
 
-        self::assertCount(28, $this->nextPages());
+        self::assertCount(30, $this->nextPages());
         self::assertFileDoesNotExist($this->root . '/website/package.json');
         self::assertFileDoesNotExist($this->root . '/website/docusaurus.config.ts');
         self::assertFileDoesNotExist($this->root . '/website/docs/versions/2.0.0-alpha.1');
@@ -184,6 +186,16 @@ final class EvolvePhp2PublicDocumentationSiteTest extends TestCase
             'Brick\Money\ExchangeRateProvider\ConfigurableProvider',
         ];
         $seenOptionalBrickMoneyImports = [];
+        $optionalRamseyUuidImports = [
+            'Ramsey\Uuid\Uuid',
+            'Ramsey\Uuid\UuidInterface',
+        ];
+        $seenOptionalRamseyUuidImports = [];
+        $optionalGuzzleImports = [
+            'GuzzleHttp\Client',
+            'GuzzleHttp\Psr7\Request',
+        ];
+        $seenOptionalGuzzleImports = [];
         foreach ($this->nextPages() as $path) {
             $content = file_get_contents($path);
             self::assertIsString($content);
@@ -221,6 +233,16 @@ final class EvolvePhp2PublicDocumentationSiteTest extends TestCase
                         $seenOptionalBrickMoneyImports[$symbol] = true;
                         continue;
                     }
+                    if (str_ends_with(str_replace(DIRECTORY_SEPARATOR, '/', $path), '/website/docs/next/packages/ramsey-uuid.md')
+                        && in_array($symbol, $optionalRamseyUuidImports, true)) {
+                        $seenOptionalRamseyUuidImports[$symbol] = true;
+                        continue;
+                    }
+                    if (str_ends_with(str_replace(DIRECTORY_SEPARATOR, '/', $path), '/website/docs/next/packages/guzzle.md')
+                        && in_array($symbol, $optionalGuzzleImports, true)) {
+                        $seenOptionalGuzzleImports[$symbol] = true;
+                        continue;
+                    }
                     self::assertTrue(
                         class_exists($symbol) || interface_exists($symbol)
                         || trait_exists($symbol) || enum_exists($symbol),
@@ -234,6 +256,8 @@ final class EvolvePhp2PublicDocumentationSiteTest extends TestCase
         self::assertEqualsCanonicalizing($optionalValidatorImports, array_keys($seenOptionalValidatorImports));
         self::assertEqualsCanonicalizing($optionalRateLimiterImports, array_keys($seenOptionalRateLimiterImports));
         self::assertEqualsCanonicalizing($optionalBrickMoneyImports, array_keys($seenOptionalBrickMoneyImports));
+        self::assertEqualsCanonicalizing($optionalRamseyUuidImports, array_keys($seenOptionalRamseyUuidImports));
+        self::assertEqualsCanonicalizing($optionalGuzzleImports, array_keys($seenOptionalGuzzleImports));
         self::assertGreaterThanOrEqual(10, $checked);
     }
 
@@ -380,6 +404,25 @@ final class EvolvePhp2PublicDocumentationSiteTest extends TestCase
         foreach (['InstalledVersions', 'CurrencyMismatchException', 'RoundingNecessaryException',
             'ExecutionScopeClosed'] as $required) {
             self::assertStringContainsString($required, $validator);
+        }
+    }
+    public function testUuidAndGuzzleOptionalGuidesHaveIsolatedConsumers(): void
+    {
+        $config = $this->read('website/mkdocs.yml');
+        $overview = $this->read('website/docs/next/packages/overview.md');
+        foreach ([
+            'ramsey-uuid' => ['ramsey/uuid:4.10.0', 'EVOLVE_RAMSEY_UUID_CONSUMER_AUTOLOAD'],
+            'guzzle' => ['guzzlehttp/guzzle:8.2.0', 'EVOLVE_GUZZLE_CONSUMER_AUTOLOAD'],
+        ] as $slug => [$package, $variable]) {
+            $guide = $this->read('website/docs/next/packages/' . $slug . '.md');
+            self::assertSame(1, substr_count($config, 'next/packages/' . $slug . '.md'));
+            self::assertStringContainsString('(' . $slug . '.md)', $overview);
+            self::assertStringNotContainsString('| [' . $slug . ']', $overview);
+            self::assertStringContainsString($package, $guide);
+            self::assertStringContainsString($variable, $guide);
+            self::assertFileExists($this->root . '/tools/fixtures/' . $slug . '-consumer.php');
+            $validator = $this->read('tools/validate-' . $slug . '-compatibility.php');
+            self::assertStringContainsString($variable, $validator);
         }
     }
     /** @return list<string> */
