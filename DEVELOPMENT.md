@@ -448,6 +448,14 @@ CI executes the supply-chain gate through the required `Policy (PHP 8.4)` job af
 
 Dependabot alerts and Dependabot security updates are GitHub settings. `.github/dependabot.yml` alone does not prove those GitHub settings are enabled.
 
+## Security Response
+
+Use [SECURITY.md](SECURITY.md) for private vulnerability intake. Keep triage confidential, restrict access to reports and evidence, sanitize reproductions and avoid putting undisclosed exploit details in public issues or patches. Assess affected versions, reachability, severity and impact from evidence before choosing a response.
+
+Prepare a minimal, independently reviewable security patch. Add synthetic regression tests covering positive, negative, denial and failure paths where applicable. For confirmed implementation defects, demonstrate RED to GREEN verification: the regression fails before the fix and passes after it. Preserve existing review, validation, Git and release authorization requirements; urgency gives no automatic emergency gate bypass.
+
+Select the supported release line under [RFC 0003](docs/rfcs/0003-php-versioning-compatibility-and-release-policy.md). Backports require separate authorization and tests. Published versions and tags are immutable; verify affected and fixed versions and coordinate disclosure with release approval. [RFC 0008](docs/rfcs/0008-security-engineering-and-vulnerability-response.md) defines the security engineering boundaries without changing these gates or creating a response-time guarantee.
+
 ## VS Code Developer Experience
 
 VS Code is optional developer tooling, not framework runtime configuration. The repository root is the VS Code workspace; no separate `.code-workspace` file is required.

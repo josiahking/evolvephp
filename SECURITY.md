@@ -17,7 +17,7 @@ Report suspected vulnerabilities privately to the maintainer using the public re
 josiahaccounts@gmail.com
 ```
 
-If a private GitHub security advisory channel becomes available for this repository, prefer that channel.
+GitHub private vulnerability reporting is an option only if it is enabled for this repository; its activation has not been verified. If available, prefer that private channel. Otherwise, use the maintainer email above. Do not send undisclosed exploit details through a public channel.
 
 ## What to include
 
@@ -33,13 +33,19 @@ Please include as much of the following as possible:
 - Any logs with secrets, credentials, tokens and private data removed.
 - Whether the issue appears to affect EvolvePHP 1, planned EvolvePHP 2 work or both.
 
+Identify affected versions or commits, the PHP runtime and relevant extensions, and steps to reproduce with sanitized evidence. Use synthetic data where possible. Do not test systems you do not own or have permission to test, and do not include live credentials or personal information in a report.
+
+## Confidential triage
+
+Maintainers should handle suspected vulnerabilities confidentially, restrict access to reports and evidence, and avoid public discussion while investigating. Record only the evidence needed to assess affected versions, prerequisites, reachable code paths and potential impact. Assess severity, reachability, impact and exploitability from evidence; a reported severity alone does not establish the risk or a framework defect. Keep reporter details, exploit material and sensitive logs out of public changes and release notes.
+
 ## Acknowledgement
 
-Maintainers should acknowledge receipt when they are able to review the report. This policy does not promise a guaranteed response time or service-level agreement.
+Maintainers should acknowledge receipt when they are able to review the report. This policy makes no guaranteed response time, no guaranteed remediation time and no service-level agreement. It does not promise production support or continuous coverage.
 
 ## Coordinated disclosure
 
-Please allow maintainers reasonable time to investigate, validate and prepare a fix or advisory before public disclosure. Public disclosure should be coordinated so users have a practical path to understand and respond to the issue.
+Please allow maintainers reasonable time to investigate, validate and prepare a fix or advisory before public disclosure. Confirm affected and fixed versions from verified evidence before coordinated disclosure; describe unresolved or conditional exposure accurately. Public disclosure should be coordinated so users have a practical path to understand and respond to the issue, without publishing restricted case data or exploit-enabling details prematurely. Published versions and tags are immutable; a fix requires a newly authorized release where applicable.
 
 ## Scope
 
@@ -57,3 +63,7 @@ Out of scope:
 - Dependency vulnerabilities already publicly tracked upstream unless there is an EvolvePHP-specific impact or mitigation.
 
 Security fixes will be prioritised according to severity, exploitability and affected supported versions.
+
+## Responsibility boundaries
+
+EvolvePHP is responsible for defects in its framework code, contracts, defaults and documented framework behavior. Upstream dependency maintainers are responsible for their own packages; EvolvePHP assesses whether a dependency issue is reachable through its supported use and whether a framework mitigation or dependency update is needed. PHP runtime, extensions, SAPI and vendor backports belong to their upstreams and operators. Application and operator responsibilities include application authorization, secrets, deployment configuration, host patching and network policy. Composer constraints or a passing framework test do not prove a patched PHP runtime. Security support remains limited to the release lines described above and in RFC 0003; a legacy fix may be considered, while EvolvePHP 2 prerelease fixes remain discretionary.
