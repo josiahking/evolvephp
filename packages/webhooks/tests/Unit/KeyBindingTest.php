@@ -14,9 +14,119 @@ use Evolve\Webhooks\ReplayStore;
 use Evolve\Webhooks\Signature;
 use Evolve\Webhooks\Verifier;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 final class KeyBindingTest extends TestCase
 {
+    public function testThrowingKeyProviderDoesNotConsumeReplayClaim(): void
+    {
+        $store = new CountingReplayStore();
+        $headers = Signature::sign('{}', 'delivery-1', 'key-1', 'secret', 1000);
+        $throwingKeys = new class implements KeyProvider {
+            public function resolve(string $keyId, int $at): ?string
+            {
+                throw new RuntimeException('Synthetic key resolution failure.');
+            }
+        };
+        $validKeys = new class implements KeyProvider {
+            public function resolve(string $keyId, int $at): ?string
+            {
+                return $keyId === 'key-1' ? 'secret' : null;
+            }
+        };
+
+        self::assertFalse((new Verifier($store, $throwingKeys))->verify('{}', $headers, 1000, 60));
+        self::assertSame(0, $store->claimCalls);
+        self::assertSame(0, $store->successfulClaims);
+
+        $verifier = new Verifier($store, $validKeys);
+        self::assertTrue($verifier->verify('{}', $headers, 1000, 60));
+        self::assertSame(1, $store->claimCalls);
+        self::assertSame(1, $store->successfulClaims);
+        self::assertFalse($verifier->verify('{}', $headers, 1000, 60));
+        self::assertSame(2, $store->claimCalls);
+        self::assertSame(1, $store->successfulClaims);
+    }
+
+    public function testEmptyResolvedSecretDoesNotConsumeReplayClaim(): void
+    {
+        $store = new CountingReplayStore();
+        $headers = Signature::sign('{}', 'delivery-1', 'key-1', 'secret', 1000);
+        $emptyKeys = new class implements KeyProvider {
+            public function resolve(string $keyId, int $at): string
+            {
+                return '';
+            }
+        };
+        $validKeys = new class implements KeyProvider {
+            public function resolve(string $keyId, int $at): ?string
+            {
+                return $keyId === 'key-1' ? 'secret' : null;
+            }
+        };
+
+        self::assertFalse((new Verifier($store, $emptyKeys))->verify('{}', $headers, 1000, 60));
+        self::assertSame(0, $store->claimCalls);
+        self::assertSame(0, $store->successfulClaims);
+
+        $verifier = new Verifier($store, $validKeys);
+        self::assertTrue($verifier->verify('{}', $headers, 1000, 60));
+        self::assertSame(1, $store->claimCalls);
+        self::assertSame(1, $store->successfulClaims);
+        self::assertFalse($verifier->verify('{}', $headers, 1000, 60));
+        self::assertSame(2, $store->claimCalls);
+        self::assertSame(1, $store->successfulClaims);
+    }
+
+    public function testAlteredBodyDoesNotConsumeReplayClaim(): void
+    {
+        $store = new CountingReplayStore();
+        $keys = new class implements KeyProvider {
+            public function resolve(string $keyId, int $at): ?string
+            {
+                return $keyId === 'key-1' ? 'secret' : null;
+            }
+        };
+        $headers = Signature::sign('{}', 'delivery-1', 'key-1', 'secret', 1000);
+        $verifier = new Verifier($store, $keys);
+
+        self::assertFalse($verifier->verify('{"altered":true}', $headers, 1000, 60));
+        self::assertSame(0, $store->claimCalls);
+        self::assertSame(0, $store->successfulClaims);
+
+        self::assertTrue($verifier->verify('{}', $headers, 1000, 60));
+        self::assertSame(1, $store->claimCalls);
+        self::assertSame(1, $store->successfulClaims);
+        self::assertFalse($verifier->verify('{}', $headers, 1000, 60));
+        self::assertSame(2, $store->claimCalls);
+        self::assertSame(1, $store->successfulClaims);
+    }
+
+    public function testExpiredTimestampDoesNotConsumeReplayClaim(): void
+    {
+        $store = new CountingReplayStore();
+        $keys = new class implements KeyProvider {
+            public function resolve(string $keyId, int $at): ?string
+            {
+                return $keyId === 'key-1' ? 'secret' : null;
+            }
+        };
+        $expired = Signature::sign('{}', 'delivery-1', 'key-1', 'secret', 900);
+        $fresh = Signature::sign('{}', 'delivery-1', 'key-1', 'secret', 1000);
+        $verifier = new Verifier($store, $keys);
+
+        self::assertFalse($verifier->verify('{}', $expired, 1000, 60));
+        self::assertSame(0, $store->claimCalls);
+        self::assertSame(0, $store->successfulClaims);
+
+        self::assertTrue($verifier->verify('{}', $fresh, 1000, 60));
+        self::assertSame(1, $store->claimCalls);
+        self::assertSame(1, $store->successfulClaims);
+        self::assertFalse($verifier->verify('{}', $fresh, 1000, 60));
+        self::assertSame(2, $store->claimCalls);
+        self::assertSame(1, $store->successfulClaims);
+    }
+
     public function testUnknownKeyIdentifierFailsBeforeReplayClaim(): void
     {
         $keys = new class implements KeyProvider {
@@ -93,5 +203,27 @@ final class KeyBindingTest extends TestCase
         self::assertCount(2, $store->seen);
         self::assertFalse($verifier->verify('{}', $first, 1000, 60));
         self::assertFalse($verifier->verify('{}', $second, 1000, 60));
+    }
+}
+
+final class CountingReplayStore implements ReplayStore
+{
+    public int $claimCalls = 0;
+    public int $successfulClaims = 0;
+
+    /** @var array<string, true> */
+    private array $claimed = [];
+
+    public function claim(string $key, int $expiresAt): bool
+    {
+        ++$this->claimCalls;
+        if (isset($this->claimed[$key])) {
+            return false;
+        }
+
+        $this->claimed[$key] = true;
+        ++$this->successfulClaims;
+
+        return true;
     }
 }
