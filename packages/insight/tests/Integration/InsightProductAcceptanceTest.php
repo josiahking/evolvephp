@@ -139,13 +139,15 @@ final class InsightProductAcceptanceTest extends TestCase
         $services->freeze();
         $orchestrator = new ExecutionOrchestrator($services, $pipeline, [$correlation]);
         $firstContext = null;
-        $first = $orchestrator->execute(ExecutionKind::WorkerTask, function ($context) use ($pipeline, $correlation, &$firstContext): void {
+        $firstFailure = new \RuntimeException('first execution failed');
+        $first = $orchestrator->execute(ExecutionKind::WorkerTask, function ($context) use ($pipeline, $correlation, $firstFailure, &$firstContext): void {
             $firstContext = \WeakReference::create($context);
             self::assertSame($context->identifier()->value(), $correlation->identifier());
             $pipeline->capture($this->entry($context->identifier()->value(), 'first-only', 'detail', 'first-run'));
-            throw new \RuntimeException('first execution failed');
+            throw $firstFailure;
         });
         self::assertFalse($first->primarySucceeded());
+        self::assertSame($firstFailure, $first->primaryThrowableOrFail());
         self::assertNull($correlation->identifier());
         gc_collect_cycles();
         self::assertNull($firstContext->get());
@@ -170,6 +172,61 @@ final class InsightProductAcceptanceTest extends TestCase
         self::assertSame(['second-only'], array_map(static fn($entry): string => $entry->name(), $secondSnapshot->diagnosticEntries()));
         self::assertSame('first-run', $firstSnapshot->diagnosticEntries()[0]->attributes()[0]->value());
         self::assertSame('second-run', $secondSnapshot->diagnosticEntries()[0]->attributes()[0]->value());
+    }
+
+    public function testCallerReleaseReclaimsFailedWorkerContextWithoutPersistingThrowableDetails(): void
+    {
+        $diagnostics = new \PDO('sqlite::memory:');
+        $store = new SqliteDiagnosticBatchStore($diagnostics, 3);
+        $pipeline = DiagnosticPipeline::storing($store, 10, 5, observationWatchers: [new ExecutionLifecycleDiagnosticWatcher()]);
+        $correlation = new ExecutionCorrelation();
+        $services = new ServiceRegistry();
+        $services->freeze();
+        $orchestrator = new ExecutionOrchestrator($services, $pipeline, [$correlation]);
+        $failedContext = null;
+
+        $failed = $orchestrator->execute(ExecutionKind::WorkerTask, static function ($context) use ($correlation, &$failedContext): void {
+            $failedContext = \WeakReference::create($context);
+            self::assertSame($context->identifier()->value(), $correlation->identifier());
+            (static function ($context, string $traceSentinel): never {
+                throw new \RuntimeException('synthetic-sensitive-exception-message');
+            })($context, 'synthetic-trace-sentinel');
+        });
+        self::assertFalse($failed->primarySucceeded());
+        self::assertNull($correlation->identifier());
+        $failure = $failed->primaryThrowableOrFail();
+        self::assertInstanceOf(\RuntimeException::class, $failure);
+        self::assertSame('synthetic-sensitive-exception-message', $failure->getMessage());
+        if (ini_get('zend.exception_ignore_args') === '0') {
+            $traceContainsSentinel = false;
+            foreach ($failure->getTrace() as $frame) {
+                $traceContainsSentinel = $traceContainsSentinel || in_array('synthetic-trace-sentinel', $frame['args'] ?? [], true);
+            }
+            self::assertTrue($traceContainsSentinel, 'The synthetic sentinel must be present in retained trace arguments.');
+        }
+        $failedId = $failed->identifier()->value();
+
+        unset($failed, $failure);
+        gc_collect_cycles();
+        self::assertNull($failedContext->get());
+
+        $next = $orchestrator->execute(ExecutionKind::WorkerTask, static function ($context) use ($correlation): void {
+            self::assertSame($context->identifier()->value(), $correlation->identifier());
+        });
+        self::assertTrue($next->primarySucceeded());
+        self::assertNotSame($failedId, $next->identifier()->value());
+        self::assertNull($correlation->identifier());
+
+        $snapshot = $store->find($failedId);
+        self::assertNotNull($snapshot);
+        self::assertSame(['handler-failed'], array_map(static fn($entry): string => $entry->name(), $snapshot->diagnosticEntries()));
+        $payload = (new DiagnosticBatchSnapshotCodec())->encode($snapshot);
+        self::assertStringNotContainsString('synthetic-sensitive-exception-message', $payload);
+        self::assertStringNotContainsString('synthetic-trace-sentinel', $payload);
+        $storedPayload = $diagnostics->query('SELECT snapshot_payload FROM insight_diagnostic_batches WHERE execution_identifier = ' . $diagnostics->quote($failedId))->fetchColumn();
+        self::assertIsString($storedPayload);
+        self::assertStringNotContainsString('synthetic-sensitive-exception-message', $storedPayload);
+        self::assertStringNotContainsString('synthetic-trace-sentinel', $storedPayload);
     }
 
     public function testUncomposedInsightCreatesNoStorageAndZeroSamplingDoesNotCountCapacityDrops(): void
