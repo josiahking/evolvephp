@@ -448,6 +448,51 @@ CI executes the supply-chain gate through the required `Policy (PHP 8.4)` job af
 
 Dependabot alerts and Dependabot security updates are GitHub settings. `.github/dependabot.yml` alone does not prove those GitHub settings are enabled.
 
+## Secret Scanning
+
+The standalone `.github/workflows/security.yml` runs Gitleaks 8.30.1 (MIT licence) for pull requests into `2.x`, pushes to `2.x`, a weekly schedule and manual dispatch on `2.x`. It is development and CI tooling, not an EvolvePHP runtime dependency. It does not duplicate Composer auditing, PHP quality checks or documentation validation. Gitleaks is currently maintained primarily for security patches, so its detection rules and coverage need periodic review.
+
+On Linux x64, acquire the approved archive in an isolated temporary directory outside the repository and verify it before use:
+
+```bash
+TOOL_DIR=$(mktemp -d) || exit 1
+if ! (
+  set -euo pipefail
+
+  curl --fail --location --silent --show-error \
+    --output "$TOOL_DIR/gitleaks.tar.gz" \
+    https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz || exit 1
+
+  printf '%s  %s\n' \
+    551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb \
+    "$TOOL_DIR/gitleaks.tar.gz" |
+    sha256sum --check --status || exit 1
+
+  tar -xzf "$TOOL_DIR/gitleaks.tar.gz" \
+    -C "$TOOL_DIR" gitleaks || exit 1
+
+  test "$("$TOOL_DIR/gitleaks" version)" = 8.30.1 || exit 1
+); then
+  rm -rf -- "$TOOL_DIR"
+  exit 1
+fi
+```
+
+The runner independently checks the archive hash and executable version. From a repository root on Linux, run the deterministic fixtures and scan a local candidate, including the four new untracked security files:
+
+```bash
+bash tools/security/test-secret-scan.sh "$TOOL_DIR/gitleaks.tar.gz"
+bash tools/security/scan-secrets.sh --mode candidate --archive "$TOOL_DIR/gitleaks.tar.gz" --repo "$PWD"
+```
+
+The CI pull-request command passes the actual base and head commit IDs to `--mode pr --base BASE_SHA --head HEAD_SHA`. The runner checks that both commits and full history exist, finds their merge base and scans introduced commit diffs through the head, including merge-resolution diffs. A secret introduced and then removed within that range remains in scope. `--mode protected` scans tracked `HEAD` content. `--mode scheduled` scans that content and Git diffs in history reachable from `HEAD`; unrelated refs and unreachable commits are outside its boundary. The runner captures a NUL-safe tracked tree manifest, materializes each original blob, verifies its object hash and compares the snapshot paths with the manifest. It rejects symlinks, gitlinks, missing blobs and NUL-containing binary content. The local `candidate` mode overlays only the five authorized development guide and security files, including untracked files, and rejects unexpected changed paths. Ignored local credentials, installed dependencies, generated output and unrelated ambient files are outside candidate scope.
+
+History scanning uses Gitleaks' Git diff processing. Git-reported binary changes cause an incomplete-coverage failure because Gitleaks does not inspect their raw bytes. Git attributes and diff behavior can affect rendered patches, so a clean history scan is evidence for inspected text diffs under the pinned scanner rules, not a claim that every historical blob byte was scanned. The tracked-content scan separately checks current committed bytes; a non-UTF-8 byte in a text file does not establish that every possible secret representation is detectable. Keep protected content and history results distinct when interpreting coverage.
+
+The runner generates an explicit default-rule configuration and empty ignore file in a restricted temporary directory. It ignores repository-local configuration, baselines and inline allow comments. Its console output contains only a bounded status and finding count; raw reports and scanner logs remain temporary and are deleted. Exit codes are 0 clean, 10 finding, 20 missing scanner, 21 invalid scanner, 30 execution failure, 31 timeout and 40 incomplete coverage. Every nonzero status blocks the gate. On a finding, stop and use private [SECURITY.md](SECURITY.md) triage. Review a possible false positive privately against the exact rule and source context; do not post the match, suppress it, add an allowlist or dismiss it automatically. A clean scan is limited to Gitleaks' pinned detection rules and inspected Git scope, not comprehensive vulnerability assurance.
+
+The provisional PR scan target is 120 seconds excluding acquisition, and the CI job timeout is five minutes. On the December 3, 2026 local Ubuntu WSL validation of the initial candidate, checksum/extraction/version setup took 1.14 seconds, the synthetic fixture suite took 15.80 seconds and the scoped candidate repository scan took 14.97 seconds on its first run. After the exact blob-materialization correction, the final native Ubuntu mode-644 fixture run took 25.97 seconds and the final candidate scan on the WSL-mounted checkout took 122.87 seconds. These are local measurements from different candidate implementations and filesystems; actual PR CI timing is unverified and has not established the 120-second target. Record setup, fixtures and repository scan durations separately when validating later candidates. Remove the isolated tooling directory after use.
+
 ## Security Response
 
 Use [SECURITY.md](SECURITY.md) for private vulnerability intake. Keep triage confidential, restrict access to reports and evidence, sanitize reproductions and avoid putting undisclosed exploit details in public issues or patches. Assess affected versions, reachability, severity and impact from evidence before choosing a response.
