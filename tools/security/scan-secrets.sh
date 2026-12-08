@@ -75,8 +75,12 @@ if [[ $mode == pr ]]; then
     [[ $(git -C "$repo" rev-list --count "$merge_base..$head" 2>/dev/null) -gt 0 ]] || fail_coverage
     git -C "$repo" log --format= --patch --diff-merges=first-parent "$merge_base..$head" >/dev/null 2>&1 || fail_coverage
     git -C "$repo" log --format= --numstat --diff-merges=first-parent "$merge_base..$head" > "$tmp/numstat" 2>/dev/null || fail_coverage
-    grep -q $'^-\t-\t' "$tmp/numstat" && fail_coverage
+    binary_entries=$(awk -F '\t' '$1 == "-" && $2 == "-" { count++ } END { print count+0 }' "$tmp/numstat") || fail_coverage
+    if ((binary_entries > 0)); then
+        printf 'secret-scan scope=unsupported-binary-history status=incomplete entries=%s\n' "$binary_entries"
+    fi
     scan git "--diff-merges=first-parent $merge_base..$head" introduced-history
+    ((binary_entries == 0)) || fail_coverage
     exit 0
 fi
 
@@ -128,15 +132,17 @@ cmp -s "$tmp/manifest-sorted" "$tmp/snapshot-sorted" || fail_coverage
 
 if [[ $mode == candidate ]]; then
     git -C "$repo" status --porcelain=v1 -uall -z > "$tmp/status" 2>/dev/null || fail_coverage
+    : > "$tmp/changed-paths"
     while IFS= read -r -d '' status_entry; do
         [[ ${status_entry:0:3} == ' M ' || ${status_entry:0:3} == '?? ' ]] || fail_coverage
         changed_path=${status_entry:3}
+        printf '%s\0' "$changed_path" >> "$tmp/changed-paths"
         case "$changed_path" in
-            DEVELOPMENT.md|.github/workflows/security.yml|tools/security/scan-secrets.sh|tools/security/test-secret-scan.sh|tests/Documentation/EvolvePhp2SecretScanningPolicyTest.php) ;;
+            DEVELOPMENT.md|website/docs/next/packages/redis.md|.github/workflows/redis-compatibility.yml|tests/Documentation/EvolvePhp2RedisCompatibilitySecurityPolicyTest.php|tools/security/scan-secrets.sh|tools/security/test-secret-scan.sh|tests/Documentation/EvolvePhp2SecretScanningPolicyTest.php) ;;
             *) fail_coverage ;;
         esac
     done < "$tmp/status"
-    for path in DEVELOPMENT.md .github/workflows/security.yml tools/security/scan-secrets.sh tools/security/test-secret-scan.sh tests/Documentation/EvolvePhp2SecretScanningPolicyTest.php; do
+    for path in DEVELOPMENT.md website/docs/next/packages/redis.md .github/workflows/redis-compatibility.yml tests/Documentation/EvolvePhp2RedisCompatibilitySecurityPolicyTest.php tools/security/scan-secrets.sh tools/security/test-secret-scan.sh tests/Documentation/EvolvePhp2SecretScanningPolicyTest.php; do
         safe_parents "$repo" "$path" && safe_parents "$tmp/snapshot" "$path" || fail_coverage
         [[ -f "$repo/$path" && ! -L "$repo/$path" ]] || fail_coverage
         mkdir -p "$tmp/snapshot/$(dirname "$path")"
@@ -144,23 +150,48 @@ if [[ $mode == candidate ]]; then
     done
 fi
 
-python3 - "$tmp/snapshot" <<'PY' || fail_coverage
+python3 - "$tmp/snapshot" "$mode" "$tmp/binary-count" "$tmp/changed-paths" <<'PY' || fail_coverage
 import os
 import sys
 
+changed = set()
+if sys.argv[2] == 'candidate':
+    with open(sys.argv[4], 'rb') as handle:
+        changed = {os.fsdecode(path) for path in handle.read().split(b'\0') if path}
+count = 0
 for root, directories, files in os.walk(sys.argv[1]):
     for name in files:
-        with open(os.path.join(root, name), 'rb') as handle:
+        path = os.path.join(root, name)
+        with open(path, 'rb') as handle:
             content = handle.read()
-        if b'\0' in content:
-            sys.exit(1)
+        signatures = (b'\x89PNG\r\n\x1a\n', b'\xff\xd8\xff', b'GIF87a', b'GIF89a',
+                      b'PK\x03\x04', b'%PDF-', b'\x7fELF', b'MZ', b'\x1f\x8b')
+        text = not content.startswith(signatures) and not any(
+            byte < 32 and byte not in (9, 10, 12, 13) for byte in content
+        )
+        if not text:
+            count += 1
+            if sys.argv[2] == 'candidate' and os.path.relpath(path, sys.argv[1]) in changed:
+                sys.exit(1)
+            os.unlink(path)
+with open(sys.argv[3], 'w', encoding='ascii') as handle:
+    handle.write(str(count))
 PY
 
+binary_count=$(cat "$tmp/binary-count") || fail_coverage
+if ((binary_count > 0)); then
+    printf 'secret-scan scope=unsupported-binary-snapshot status=incomplete entries=%s\n' "$binary_count"
+fi
 scan dir "$tmp/snapshot" tracked-content
 if [[ $mode == scheduled ]]; then
     [[ $(git -C "$repo" rev-parse --is-shallow-repository 2>/dev/null) == false ]] || fail_coverage
     git -C "$repo" log --format= --patch --diff-merges=first-parent HEAD >/dev/null 2>&1 || fail_coverage
     git -C "$repo" log --format= --numstat --diff-merges=first-parent HEAD > "$tmp/numstat" 2>/dev/null || fail_coverage
-    grep -q $'^-\t-\t' "$tmp/numstat" && fail_coverage
+    binary_entries=$(awk -F '\t' '$1 == "-" && $2 == "-" { count++ } END { print count+0 }' "$tmp/numstat") || fail_coverage
+    if ((binary_entries > 0)); then
+        printf 'secret-scan scope=unsupported-binary-history status=incomplete entries=%s\n' "$binary_entries"
+    fi
     scan git '--diff-merges=first-parent HEAD' reachable-history
+    ((binary_entries == 0)) || fail_coverage
 fi
+((binary_count == 0)) || fail_coverage
