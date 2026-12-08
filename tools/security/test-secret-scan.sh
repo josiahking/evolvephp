@@ -128,16 +128,37 @@ git -C "$repo" commit -qam 'binary change'
 binary_head=$(git -C "$repo" rev-parse HEAD)
 run_case 40 binary-history-coverage --mode pr --base "$binary_base" --head "$binary_head"
 run_case 40 binary-tracked-content --mode protected
+grep -Fq 'unsupported-binary' "$tmp/output" || { printf 'FAIL binary inventory missing\n'; exit 1; }
+printf 'ordinary fixture\n' > "$repo/sample.txt"
+git -C "$repo" commit -qam 'remove current binary'
+printf 'github_token=%s\n' "$fake_secret" > "$repo/history-secret.txt"
+git -C "$repo" add history-secret.txt
+git -C "$repo" commit -qm 'text secret after binary history'
+binary_with_secret=$(git -C "$repo" rev-parse HEAD)
+run_case 10 text-finding-with-binary-history --mode pr --base "$binary_base" --head "$binary_with_secret"
+run_case 10 scheduled-text-finding-with-binary-history --mode scheduled
 repo=$main_repo
 
-for path in DEVELOPMENT.md .github/workflows/security.yml tools/security/scan-secrets.sh tools/security/test-secret-scan.sh tests/Documentation/EvolvePhp2SecretScanningPolicyTest.php; do
+for path in DEVELOPMENT.md website/docs/next/packages/redis.md .github/workflows/redis-compatibility.yml tests/Documentation/EvolvePhp2RedisCompatibilitySecurityPolicyTest.php tools/security/scan-secrets.sh tools/security/test-secret-scan.sh tests/Documentation/EvolvePhp2SecretScanningPolicyTest.php; do
     mkdir -p "$repo/$(dirname "$path")"
     cp -- "$root/$path" "$repo/$path"
 done
-run_case 0 authorized-candidate-overlay --mode candidate
+run_case 0 authorized-seven-path-overlay --mode candidate
 printf 'ordinary fixture\n' > "$repo/unexpected.txt"
 run_case 40 unexpected-candidate-path --mode candidate
 rm -- "$repo/unexpected.txt"
+mkdir -p "$repo/.github/workflows"
+printf 'ordinary fixture\n' > "$repo/.github/workflows/security.yml"
+run_case 40 unexpected-security-workflow --mode candidate
+rm -- "$repo/.github/workflows/security.yml"
+printf 'binary\0fixture\n' > "$repo/website/docs/next/packages/redis.md"
+run_case 40 unreviewed-binary-documentation --mode candidate
+cp -- "$root/website/docs/next/packages/redis.md" "$repo/website/docs/next/packages/redis.md"
+printf 'binary\0fixture\n' > "$repo/tools/security/test-secret-scan.sh"
+run_case 40 unreviewed-binary-candidate --mode candidate
+printf '\211PNG\r\n\032\nopaque' > "$repo/tools/security/test-secret-scan.sh"
+run_case 40 unreviewed-signature-binary-candidate --mode candidate
+cp -- "$root/tools/security/test-secret-scan.sh" "$repo/tools/security/test-secret-scan.sh"
 
 repo="$tmp/merge-repo"
 mkdir -p "$repo"

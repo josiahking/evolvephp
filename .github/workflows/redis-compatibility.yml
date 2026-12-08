@@ -1,4 +1,4 @@
-name: Redis PSR-16 compatibility
+name: Redis PSR-16 consumer security gate
 
 on:
   pull_request:
@@ -11,22 +11,12 @@ permissions:
 
 jobs:
   consumer:
-    name: Redis consumer (${{ matrix.client }})
+    name: Redis consumer audit (${{ matrix.client }}); live compatibility suspended
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
         client: [predis, extension]
-    services:
-      redis:
-        image: redis:7.2.17-bookworm
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 2s
-          --health-timeout 2s
-          --health-retries 15
     steps:
       - name: Checkout source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -38,12 +28,17 @@ jobs:
         with:
           php-version: '8.4'
           extensions: ${{ matrix.client == 'extension' && 'redis' || '' }}
-          tools: composer:v2
+          tools: composer:2.11.3
           coverage: none
 
-      - name: Install isolated consumer
+      - name: Audit and install isolated consumer
         shell: bash
         run: |
+          set -euo pipefail
+          composer_version=$(composer --version --no-ansi | awk '{print $3}')
+          php -r 'exit(version_compare($argv[1], "2.11.3", ">=") ? 0 : 1);' "$composer_version"
+          export COMPOSER_HOME="$RUNNER_TEMP/redis-consumer-home"
+          export COMPOSER_CACHE_DIR="$RUNNER_TEMP/redis-consumer-cache"
           mkdir -p "$RUNNER_TEMP/redis-consumer"
           cat > "$RUNNER_TEMP/redis-consumer/composer.json" <<JSON
           {
@@ -65,17 +60,20 @@ jobs:
             "prefer-stable": true
           }
           JSON
-          composer update --working-dir="$RUNNER_TEMP/redis-consumer" --no-interaction --no-progress --prefer-dist --no-scripts --no-plugins
+          composer update --working-dir="$RUNNER_TEMP/redis-consumer" --no-install --no-interaction --no-progress --prefer-dist --no-scripts --no-plugins
+          composer audit --working-dir="$RUNNER_TEMP/redis-consumer" --locked --abandoned=fail --no-plugins --no-interaction
+          sha256sum "$RUNNER_TEMP/redis-consumer/composer.lock" > "$RUNNER_TEMP/redis-consumer-lock.sha256"
+          composer install --working-dir="$RUNNER_TEMP/redis-consumer" --no-interaction --no-progress --prefer-dist --no-scripts --no-plugins
+          sha256sum --check --status "$RUNNER_TEMP/redis-consumer-lock.sha256"
           composer show --working-dir="$RUNNER_TEMP/redis-consumer" --locked symfony/cache
           composer show --working-dir="$RUNNER_TEMP/redis-consumer" --locked predis/predis
 
-      - name: Validate isolated symbols and real Redis
+      # Live Redis compatibility suspended pending image assurance.
+      - name: Validate isolated symbols and non-live negatives
         env:
-          REDIS_DSN: redis://127.0.0.1:6379
           EVOLVE_REDIS_CLIENT: ${{ matrix.client }}
         shell: bash
         run: |
           export EVOLVE_REDIS_CONSUMER_AUTOLOAD="$RUNNER_TEMP/redis-consumer/vendor/autoload.php"
           php tools/validate-redis-compatibility.php --symbols
           php tools/validate-redis-compatibility.php --negative
-          php tools/validate-redis-compatibility.php --live
