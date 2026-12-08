@@ -96,6 +96,8 @@ The root maps each initial package explicitly to `2.0.x-dev` inside the path rep
 - `evolvephp/ai`
 - `evolvephp/module`
 - `evolvephp/audit-log`
+- `evolvephp/webhooks`
+- `evolvephp/api-keys`
 - `evolvephp/plugin`
 - `evolvephp/testing`
 
@@ -175,6 +177,8 @@ composer test:http
 composer test:http-client
 composer test:module
 composer test:audit-log
+composer test:webhooks
+composer test:api-keys
 composer test:plugin
 composer test:testing
 ```
@@ -274,7 +278,7 @@ polyglot-persistence planning; they are not merged into a composite score.
 
 ## Beta Publisher Preparation
 
-`release:publisher:prepare` is a separate publisher-preparation operator. It defaults to dry-run, no-network and no-write behavior, including no temporary output files. Its only output is JSON on stdout or a bounded failure message on stderr. The existing `release:plan`, split validator and Alpha/Stable/Beta consumer validators retain their roles. There are still 35 proposed independent repositories and no public Beta has been issued.
+`release:publisher:prepare` is a separate publisher-preparation operator. It defaults to dry-run, no-network and no-write behavior, including no temporary output files. Its only output is JSON on stdout or a bounded failure message on stderr. The existing `release:plan`, split validator and Alpha/Stable/Beta consumer validators retain their roles. There are 37 proposed independent source repositories. The original 34 package Betas are published; framework 2.0.0-beta.1 was published as a public GitHub prerelease on November 23, 2026; Audit Log, Webhooks and API Keys remain source-only.
 
 Use an absolute PHP 8.4 executable appropriate to the host. Supply an independently reviewed full source commit, tree and branch with `--source-commit`, `--source-tree` and `--source-branch`; optionally select a checkout with `--root`. The equivalent Composer entry point is `composer release:publisher:prepare` with those same options. Missing pins fail closed; reading HEAD yourself does not constitute release approval. A clean committed checkout is required, so an uncommitted implementation candidate is deliberately rejected. Store redirected evidence outside the checkout.
 
@@ -282,7 +286,7 @@ The operator checks the canonical inventory, proposed destination order, runtime
 
 Every plan binds the source, package tree, Composer/license blobs, destination, dependency order and proposed `refs/tags/2.0.0-beta.1` in a deterministic `plan_sha256`. This digest hashes the compact JSON with unescaped slashes, excluding the digest field. A package tree is not a split commit: `split_commit` and `verified_tag_object` remain null. Required attestations describe independently repeated split-history validation, exact split-root tree equality and a public tag peeled to that verified split commit. Preparation neither computes splits nor verifies a public tag.
 
-Contracts is the pilot. All 33 remaining packages retain a separate gate requiring accepted pilot evidence and later explicit approval; runtime dependencies precede dependants. All plans report publication readiness as blocked. Destination ownership, split/tag attestations, explicit publication authorization and a separately reviewed executor are outstanding. Credentials, remote repositories, tags and Packagist registration belong to that later authorization boundary. There is no executable publication path in this tool.
+Contracts is the pilot in this offline plan. All 35 other source packages retain a separate gate requiring accepted pilot evidence and later explicit approval; runtime dependencies precede dependants. All plans report publication readiness as blocked. Destination ownership, split/tag attestations, explicit publication authorization and a separately reviewed executor are outstanding. Credentials, remote repositories, tags and Packagist registration belong to that later authorization boundary. There is no executable publication path in this tool.
 
 ### Offline pilot executor preflight
 
@@ -293,17 +297,17 @@ The default result is deterministic JSON with `publication_enabled: false`, owne
 Future execution requires a separately reviewed authorization artifact naming the immutable source, plan digest, pilot package tree, verified destination owner, deterministic split commit, remote commit, exact tag ref, tag object and peeled commit. It also requires independent remote absence/ownership proof, a write mechanism with safe partial-publication recovery, and explicit maintainer approval. Credentials, flags, environment variables and CI state are never authorization. No publication path is implemented here.
 ### Offline observations and recovery
 
-Optional `--observations=<external-json-file>` accepts an untrusted offline snapshot for comparison only. It never contacts a destination, verifies ownership or promotes any package to published. The exact version-1 schema uses these keys in order: `version`, `source` (the plan's branch/commit/tree object), `packages` (all 35 entries in canonical order). Each entry has `name`, `destination`, `split_commit`, `split_tree`, `remote_commit`, `tag_ref`, `tag_object`, `tag_commit`. The tag ref must be `refs/tags/2.0.0-beta.1`. All five object IDs must be null for a reported absence, or nonzero full SHA-1 strings for a complete report. Complete reports must bind the split tree to the package tree and both remote/tag commits to the reported split commit. Annotated tag objects may differ from their peeled commits; lightweight tag objects equal the commit. These are reported identities, never verified attestations.
+Optional `--observations=<external-json-file>` accepts an untrusted offline snapshot for comparison only. It never contacts a destination, verifies ownership or promotes any package to published. The exact version-1 schema uses these keys in order: `version`, `source` (the plan's branch/commit/tree object), `packages` (all 37 entries in canonical order). Each entry has `name`, `destination`, `split_commit`, `split_tree`, `remote_commit`, `tag_ref`, `tag_object`, `tag_commit`. The tag ref must be `refs/tags/2.0.0-beta.1`. All five object IDs must be null for a reported absence, or nonzero full SHA-1 strings for a complete report. Complete reports must bind the split tree to the package tree and both remote/tag commits to the reported split commit. Annotated tag objects may differ from their peeled commits; lightweight tag objects equal the commit. These are reported identities, never verified attestations.
 
 Malformed, reordered, duplicate, mismatched or partial reports fail closed. Even a consistent all-package report remains unverified and blocked. Mixed absent/complete packages are partial state, including a reported pilot-only publication: stop, preserve the external evidence, independently inspect every destination and tag, and obtain a separately reviewed recovery decision. Do not delete/recreate tags, force-push, overwrite metadata or automatically retry writes. The operator has no checkpoint, remote mutation or resume mechanism. Repeating identical source/options/observation bytes produces identical output; the observations byte digest makes snapshot changes inspectable. Correcting an invalid report permits a fresh dry-run but never authorizes publication.
 
-Local validation uses isolated fixture repositories and external evidence. The read-only CI preparation check additionally requires a successful blocked plan and rejection of `--publish`; `contents: read` and checkout credential isolation are retained. The Next manual's existing unpublished status remains accurate; these maintainer-only preparation instructions introduce no consumer API or installation change.
+Local validation uses isolated fixture repositories and external evidence. The read-only CI preparation check additionally requires a successful blocked plan and rejection of `--publish`; `contents: read` and checkout credential isolation are retained. The Next manual documents the original 34 published Beta packages and separate Beta skeleton; these maintainer-only preparation instructions introduce no consumer API or installation change.
 
 ## Local Beta Distribution Planning
 
-The approved distribution model keeps this monorepo authoritative and proposes 35 independently tagged public GitHub split repositories, with each package individually registered on Packagist after separate authorization. The intended sequence is monorepo source, deterministic package splits, independent repositories, independently verified package tags, Packagist registration, then consumer installation. None of those public publication steps is performed by local readiness tooling.
+The current source model proposes 37 independently tagged GitHub split repositories, including source-only Audit Log, Webhooks and API Keys. This monorepo remains authoritative; the published original Beta set covers only the initial 34 first-party package distributions. Publishing any of the three source-only packages needs separate approval. The intended sequence is monorepo source, deterministic package splits, independent repositories, independently verified package tags, Packagist registration, then consumer installation. None of those public publication steps is performed by local readiness tooling.
 
-The version-1 inventory in `release-packages.json` remains canonical. `tools/release-package-destinations.json` separately maps all 35 packages, in that same order, to proposed `evolvephp-<slug>` repositories under the owner recorded in that mapping. Its `proposed-unverified` status means that repository existence and ownership have not been checked. `2.0.0-beta.1` is a proposed simulation version, not a released Beta.
+The version-1 inventory in `release-packages.json` remains canonical. `tools/release-package-destinations.json` separately maps all 37 packages, in that same order, to proposed `evolvephp-<slug>` repositories under the owner recorded in that mapping. Its `proposed-unverified` status means that repository existence and ownership have not been checked. `2.0.0-beta.1` is used for simulation by these local tools; the original 34 package Beta distributions are published, and the framework 2.0.0-beta.1 public GitHub prerelease was published on November 23, 2026.
 
 From a clean committed source checkout, generate the offline JSON plan:
 
@@ -313,7 +317,7 @@ composer release:plan
 
 For an independently reviewed source identity, supply the full accepted commit and tree IDs with `--source-commit=<40-character-sha>` and `--source-tree=<40-character-sha>`, and the accepted branch with `--source-branch=<branch>`, after Composer's `--` separator. `--root=<checkout>` selects another local source checkout. The defaults bind to the current HEAD commit, tree and branch. Detached CI checkouts use the branch label `HEAD`; this is not proof of protected-branch membership. Planning accepts `2.x`, task branches under `feature/`, or detached HEAD; it rejects `master`, dirty state, hidden index entries, replacement refs, mismatched identities and unsupported arguments.
 
-Review the source commit/tree against the accepted immutable source, the exact 35 names and ordering, every proposed destination, and each `package_tree` and `composer_blob`. Compare two outputs byte for byte for the same source. Save evidence outside the checkout: an untracked output file inside it makes subsequent planning fail. The planner uses read-only Git object inspection and preserves the index, worktree and refs. It neither computes split-history commits nor verifies tags: `composer release:split:validate` remains the separate disposable-clone split/history check. A later publication review must prove each split tree equals the planned package tree and independently verify every package tag against the approved source.
+Review the source commit/tree against the accepted immutable source, the exact 37 names and ordering, every proposed destination, and each `package_tree` and `composer_blob`. Compare two outputs byte for byte for the same source. Save evidence outside the checkout: an untracked output file inside it makes subsequent planning fail. The planner uses read-only Git object inspection and preserves the index, worktree and refs. It neither computes split-history commits nor verifies tags: `composer release:split:validate` remains the separate disposable-clone split/history check. A later publication review must prove each split tree equals the planned package tree and independently verify every package tag against the approved source.
 
 An uncommitted implementation checkout is deliberately rejected. During implementation, PHPUnit uses disposable committed fixtures to exercise successful plans, and the live checkout exercises dirty-source rejection. Do not stage or commit solely to bypass this guard.
 
@@ -326,12 +330,12 @@ An uncommitted implementation checkout is deliberately rejected. During implemen
 | K | HTTP `^2.0@beta` only, default stable | Transitive stability rejection |
 | L | HTTP `^2.0`, minimum-stability: beta and prefer-stable: true | HTTP, Core and Contracts select Beta |
 | M | Explicit root `^2.0@beta` for HTTP, Core and Contracts | All three select Beta |
-| N | All 35 root requirements `^2.0`, minimum-stability: beta and prefer-stable: true | Complete Beta graph |
-| O | All 35 root requirements exactly `2.0.0-beta.1` | Complete Beta graph |
+| N | All 37 root requirements `^2.0`, minimum-stability: beta and prefer-stable: true | Complete Beta graph |
+| O | All 37 root requirements exactly `2.0.0-beta.1` | Complete Beta graph |
 
 Root stability flags do not automatically propagate to dependencies. Package-local first-party constraints remain `^2.0`; PHP remains `^8.4` and licensing remains BSD-3-Clause. No first-party package gains a version field or a root stability policy. The validator sets `COMPOSER_DISABLE_NETWORK=1`, disables Packagist in synthetic consumers, and creates synthetic version tags only in disposable local repositories. Lock-only Beta resolution is not a public installation or production-readiness claim. The existing independently installed MCP consumer case remains separate.
 
-The planner has no publishing mode, needs no credentials or network, and cannot create repositories, push commits, create local or remote release tags, change remotes, register Packagist packages, or publish releases. Future repository creation, synchronization, tags, registration and releases require explicit publication authorization and independently reviewed evidence. Packages are not yet independently published; public Composer installation has not been verified.
+The planner has no publishing mode, needs no credentials or network, and cannot create repositories, push commits, create local or remote release tags, change remotes, register Packagist packages, or publish releases. Future repository creation, synchronization, tags, registration and releases require explicit publication authorization and independently reviewed evidence. The original 34 first-party packages are independently published as Beta distributions; real public Composer installation and representative application smoke were accepted separately from these read-only preparation tools.
 
 ## Release Validation
 
@@ -341,7 +345,7 @@ Run deterministic/offline package release-readiness validation:
 composer release:validate
 ```
 
-The release packages are mapped explicitly in `release-packages.json`. The dependency-compatible map contains thirty-five packages in this order: contracts, database-contracts, database-pdo, cache-memory, session-contracts, lock-contracts, queue-contracts, queue-memory, storage-contracts, storage-local, secret-contracts, bridge-contracts, core, job, scheduler, migration, view, view-twig, view-blade, i18n, module, audit-log, plugin, http, insight, http-client, observe, mcp, ai, bridge-psr, bridge-laravel, bridge-symfony, bridge-remote, testing and dev-tools. Package-local README and licence files exist so future split roots carry consumer documentation and legal text naturally. Package-local licences must remain identical to root `LICENSE.md`.
+The release packages are mapped explicitly in `release-packages.json`. The dependency-compatible map contains thirty-seven packages in this order: contracts, database-contracts, database-pdo, cache-memory, session-contracts, lock-contracts, queue-contracts, queue-memory, storage-contracts, storage-local, secret-contracts, bridge-contracts, core, job, scheduler, migration, view, view-twig, view-blade, i18n, module, audit-log, webhooks, api-keys, plugin, http, insight, http-client, observe, mcp, ai, bridge-psr, bridge-laravel, bridge-symfony, bridge-remote, testing and dev-tools. Package-local README and licence files exist so future split roots carry consumer documentation and legal text naturally. Package-local licences must remain identical to root `LICENSE.md`.
 
 No package is being published by this command. No remote repositories are contacted, no tags/releases are created, and no split repositories are synchronized. Package Composer manifests remain authoritative for package metadata.
 
@@ -377,7 +381,7 @@ Run offline prerelease and stable consumer validation:
 composer release:consumer:validate
 ```
 
-`release:consumer:validate` creates temporary local VCS package repositories from generated split roots, creates disposable alpha/stable tags only, disables Packagist, disables Composer network access, validates expected success and expected failure cases, and uses disposable lockfiles. It is not currently a required CI step and is intended for pre-release/manual validation.
+`release:consumer:validate` creates temporary local VCS package repositories from generated split roots, creates disposable Alpha, Beta and Stable tags, disables Packagist and Composer network access, and validates expected success and failure cases. Its independent Audit Log, Webhooks and API Keys cases copy the relevant tagged split packages into disposable repositories, install each module with only that first-party module as a direct dependency, check the exact runtime dependency closure and installed origins, and execute the installed module's consumer smoke fixture. The existing independent MCP install remains separate. These synthetic tags are local test inputs, not public releases. Quality CI runs this validator in its PHP 8.4 policy job, and it is also available for manual prerelease validation.
 
 ### Application Skeleton Create-Project Validation
 
@@ -387,9 +391,9 @@ Run the local prerelease application skeleton create-project validation:
 composer release:skeleton:validate
 ```
 
-`release:skeleton:validate` exercises the real Composer `create-project` command for `evolvephp/skeleton` using repository-injected local package evidence. It creates validator-owned temporary paths, disables Packagist, sets `COMPOSER_DISABLE_NETWORK=1`, installs into a previously absent generated-project directory, validates the generated Composer manifest, confirms first-party packages are copied rather than symlinked to the source monorepo, runs `php bin/evolve doctor`, verifies `php bin/evolve route:list` emits `No routes are configured.`, generates `module:new Billing` and `plugin:new Cache` in the development install, verifies the generated application tests pass, verifies repeat generation refuses overwrites, verifies invalid/path-traversal names create nothing outside the application, verifies a `composer install --no-dev` production install still supports `doctor` and `route:list`, verifies Core missing-command and unknown-command usage errors, and confirms source repository state is preserved.
+`release:skeleton:validate` exercises the real Composer `create-project` command for `evolvephp/skeleton` using repository-injected local package evidence. It creates validator-owned temporary paths, disables Packagist, sets `COMPOSER_DISABLE_NETWORK=1`, installs into a previously absent generated-project directory, validates the generated Composer manifest, confirms first-party packages are copied rather than symlinked to the source monorepo, runs `php bin/evolve doctor`, verifies `php bin/evolve route:list` emits `No routes are configured.`, generates `module:new Billing` and `plugin:new Cache` in the development install, verifies the generated application tests pass, verifies repeat generation refuses overwrites, verifies invalid/path-traversal names create nothing outside the application, verifies a `composer install --no-dev` production install still supports `doctor` and `route:list`, verifies Core missing-command and unknown-command usage errors, and confirms source repository state is preserved. It also checks that Audit Log, Webhooks and API Keys are absent by default, then explicitly adds them through Composer, verifies installed package identities and module smoke behavior, checks application-owned enablement and omitted-module inactivity, and repeats these checks after the production no-dev installation. Registration and boot do not run migrations or make network deliveries automatically.
 
-Public Packagist create-project availability is not yet claimed. Do not document `composer create-project evolvephp/skeleton ...` as generally available until publication is explicitly opened.
+The standalone `evolvephp/skeleton:2.0.0-beta.1` is publicly available through Packagist, and an actual external `composer create-project` installation has been verified. Framework 2.0.0-beta.1 was published as a public GitHub prerelease on November 23, 2026; neither publication is a production-readiness claim.
 
 For an EvolvePHP 2 alpha consumer, the recommended root consumer settings are:
 
@@ -404,7 +408,7 @@ These are root consumer settings. First-party package manifests must not add alp
 
 In prose: set `minimum-stability: alpha` and `prefer-stable: true` only in the root alpha consumer.
 
-No package is published by `release:validate`, `release:split:validate`, `release:consumer:validate` or `release:skeleton:validate`. Remote package repositories, remote synchronization, Packagist registration, tags and releases remain deferred.
+No package is published by `release:validate`, `release:split:validate`, `release:consumer:validate` or `release:skeleton:validate`. The local validators do not synchronize remote repositories, register Packagist packages, create tags or publish GitHub Releases. The original 34 package Betas and separate skeleton were published through independent gates; the framework 2.0.0-beta.1 public GitHub prerelease was published on November 23, 2026.
 
 `release:validate` remains metadata/package-boundary validation. `release:split:validate` validates generated split history/root content. `release:consumer:validate` validates package-resolution semantics. `release:skeleton:validate` validates local prerelease create-project behavior. `supply-chain` remains network-dependent security/licence validation. `quality` remains ordinary root quality.
 
@@ -443,6 +447,59 @@ composer supply-chain
 CI executes the supply-chain gate through the required `Policy (PHP 8.4)` job after root dependencies are installed and before root policy tests. Dependabot version updates are repository-owned in `.github/dependabot.yml`: Composer updates watch `/`, GitHub Actions updates watch `/`, and internal EvolvePHP path packages are excluded from Composer version-update pull requests.
 
 Dependabot alerts and Dependabot security updates are GitHub settings. `.github/dependabot.yml` alone does not prove those GitHub settings are enabled.
+
+## Secret Scanning
+
+The standalone `.github/workflows/security.yml` runs Gitleaks 8.30.1 (MIT licence) for pull requests into `2.x`, pushes to `2.x`, a weekly schedule and manual dispatch on `2.x`. It is development and CI tooling, not an EvolvePHP runtime dependency. It does not duplicate Composer auditing, PHP quality checks or documentation validation. Gitleaks is currently maintained primarily for security patches, so its detection rules and coverage need periodic review.
+
+On Linux x64, acquire the approved archive in an isolated temporary directory outside the repository and verify it before use:
+
+```bash
+TOOL_DIR=$(mktemp -d) || exit 1
+if ! (
+  set -euo pipefail
+
+  curl --fail --location --silent --show-error \
+    --output "$TOOL_DIR/gitleaks.tar.gz" \
+    https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz || exit 1
+
+  printf '%s  %s\n' \
+    551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb \
+    "$TOOL_DIR/gitleaks.tar.gz" |
+    sha256sum --check --status || exit 1
+
+  tar -xzf "$TOOL_DIR/gitleaks.tar.gz" \
+    -C "$TOOL_DIR" gitleaks || exit 1
+
+  test "$("$TOOL_DIR/gitleaks" version)" = 8.30.1 || exit 1
+); then
+  rm -rf -- "$TOOL_DIR"
+  exit 1
+fi
+```
+
+The runner independently checks the archive hash and executable version. From a repository root on Linux, run the deterministic fixtures and scan a local candidate, including the four new untracked security files:
+
+```bash
+bash tools/security/test-secret-scan.sh "$TOOL_DIR/gitleaks.tar.gz"
+bash tools/security/scan-secrets.sh --mode candidate --archive "$TOOL_DIR/gitleaks.tar.gz" --repo "$PWD"
+```
+
+The CI pull-request command passes the actual base and head commit IDs to `--mode pr --base BASE_SHA --head HEAD_SHA`. The runner checks that both commits and full history exist, finds their merge base and scans introduced commit diffs through the head, including merge-resolution diffs. A secret introduced and then removed within that range remains in scope. `--mode protected` scans tracked `HEAD` content. `--mode scheduled` scans that content and Git diffs in history reachable from `HEAD`; unrelated refs and unreachable commits are outside its boundary. The runner captures a NUL-safe tracked tree manifest, materializes each original blob, verifies its object hash and compares the snapshot paths with the manifest. It rejects symlinks, gitlinks, missing blobs and NUL-containing binary content. The local `candidate` mode overlays only the five authorized development guide and security files, including untracked files, and rejects unexpected changed paths. Ignored local credentials, installed dependencies, generated output and unrelated ambient files are outside candidate scope.
+
+History scanning uses Gitleaks' Git diff processing. Git-reported binary changes cause an incomplete-coverage failure because Gitleaks does not inspect their raw bytes. Git attributes and diff behavior can affect rendered patches, so a clean history scan is evidence for inspected text diffs under the pinned scanner rules, not a claim that every historical blob byte was scanned. The tracked-content scan separately checks current committed bytes; a non-UTF-8 byte in a text file does not establish that every possible secret representation is detectable. Keep protected content and history results distinct when interpreting coverage.
+
+The runner generates an explicit default-rule configuration and empty ignore file in a restricted temporary directory. It ignores repository-local configuration, baselines and inline allow comments. Its console output contains only a bounded status and finding count; raw reports and scanner logs remain temporary and are deleted. Exit codes are 0 clean, 10 finding, 20 missing scanner, 21 invalid scanner, 30 execution failure, 31 timeout and 40 incomplete coverage. Every nonzero status blocks the gate. On a finding, stop and use private [SECURITY.md](SECURITY.md) triage. Review a possible false positive privately against the exact rule and source context; do not post the match, suppress it, add an allowlist or dismiss it automatically. A clean scan is limited to Gitleaks' pinned detection rules and inspected Git scope, not comprehensive vulnerability assurance.
+
+The provisional PR scan target is 120 seconds excluding acquisition, and the CI job timeout is five minutes. On the December 3, 2026 local Ubuntu WSL validation of the initial candidate, checksum/extraction/version setup took 1.14 seconds, the synthetic fixture suite took 15.80 seconds and the scoped candidate repository scan took 14.97 seconds on its first run. After the exact blob-materialization correction, the final native Ubuntu mode-644 fixture run took 25.97 seconds and the final candidate scan on the WSL-mounted checkout took 122.87 seconds. These are local measurements from different candidate implementations and filesystems; actual PR CI timing is unverified and has not established the 120-second target. Record setup, fixtures and repository scan durations separately when validating later candidates. Remove the isolated tooling directory after use.
+
+## Security Response
+
+Use [SECURITY.md](SECURITY.md) for private vulnerability intake. Keep triage confidential, restrict access to reports and evidence, sanitize reproductions and avoid putting undisclosed exploit details in public issues or patches. Assess affected versions, reachability, severity and impact from evidence before choosing a response.
+
+Prepare a minimal, independently reviewable security patch. Add synthetic regression tests covering positive, negative, denial and failure paths where applicable. For confirmed implementation defects, demonstrate RED to GREEN verification: the regression fails before the fix and passes after it. Preserve existing review, validation, Git and release authorization requirements; urgency gives no automatic emergency gate bypass.
+
+Select the supported release line under [RFC 0003](docs/rfcs/0003-php-versioning-compatibility-and-release-policy.md). Backports require separate authorization and tests. Published versions and tags are immutable; verify affected and fixed versions and coordinate disclosure with release approval. [RFC 0008](docs/rfcs/0008-security-engineering-and-vulnerability-response.md) defines the security engineering boundaries without changing these gates or creating a response-time guarantee.
 
 ## VS Code Developer Experience
 
@@ -523,6 +580,8 @@ It bootstraps through `vendor/autoload.php` and defines one named suite for each
 | `http-client` | `packages/http-client/tests` |
 | `module` | `packages/module/tests` |
 | `audit-log` | `packages/audit-log/tests` |
+| `webhooks` | `packages/webhooks/tests` |
+| `api-keys` | `packages/api-keys/tests` |
 | `plugin` | `packages/plugin/tests` |
 | `testing` | `packages/testing/tests` |
 
@@ -596,6 +655,10 @@ packages/http-client/tests
 packages/module/src
 packages/module/tests
 packages/audit-log/tests
+packages/webhooks/src
+packages/webhooks/tests
+packages/api-keys/src
+packages/api-keys/tests
 packages/plugin/src
 packages/plugin/tests
 packages/testing/src
@@ -870,7 +933,7 @@ This verifies the current workspace, tooling and package foundation only. The pr
 
 The following work remains deferred:
 
-- package publication, tags and GitHub releases
+- source-only Audit Log, Webhooks and API Keys publication requires separate decisions
 - Runtime framework implementation beyond the completed HTTP package foundation
 - full Module/Plugin runtime managers
 - broader developer tooling beyond `module:new` and `plugin:new`

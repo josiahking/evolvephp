@@ -102,31 +102,46 @@ final class McpStdioClientIntegrationTest extends TestCase
             self::markTestSkipped('Linux SDK STDIO environment isolation.');
         }
 
-        $marker = tempnam(sys_get_temp_dir(), 'mcp-env-');
-        self::assertIsString($marker);
         $previous = getenv('EVOLVE_MCP_AMBIENT_SECRET');
         putenv('EVOLVE_MCP_AMBIENT_SECRET=must-not-leak');
 
         try {
-            $configuration = McpClientConfiguration::stdio(
-                PHP_BINARY,
-                ['-r', "file_put_contents(\$argv[1], getenv('EVOLVE_MCP_AMBIENT_SECRET') === false ? 'isolated' : 'leaked'); exit(1);", $marker],
-                dirname(PHP_BINARY),
-                [],
-                static fn(): bool => true,
-                initTimeoutSeconds: 1,
-            );
+            foreach ([
+                'empty child environment' => [[], 'isolated'],
+                'explicit sentinel control' => [['EVOLVE_MCP_AMBIENT_SECRET' => 'must-not-leak'], 'leaked'],
+            ] as $case => [$environment, $expected]) {
+                $pidFile = tempnam(sys_get_temp_dir(), 'mcp-env-');
+                self::assertIsString($pidFile);
 
-            try {
-                (new McpClientFactory())->connect($configuration);
-                self::fail('Expected child initialization failure.');
-            } catch (McpClientException $exception) {
-                self::assertSame(McpClientFailureCategory::Connection, $exception->category);
-                self::assertSame('isolated', file_get_contents($marker));
+                try {
+                    $configuration = McpClientConfiguration::stdio(
+                        PHP_BINARY,
+                        ['-r', self::sdkServerScript(), $pidFile],
+                        dirname(__DIR__, 5),
+                        $environment,
+                        static fn(): bool => true,
+                        initTimeoutSeconds: 5,
+                    );
+
+                    try {
+                        $connection = (new McpClientFactory())->connect($configuration);
+                    } catch (McpClientException $exception) {
+                        self::fail(sprintf('SDK initialization failed for %s (%s).', $case, $exception->category->value));
+                    }
+
+                    try {
+                        $content = $connection->callTool('environment')->content[0];
+                        self::assertInstanceOf(TextContent::class, $content);
+                        self::assertSame(':' . $expected, $content->text, 'SDK environment observation for ' . $case);
+                    } finally {
+                        $connection->close();
+                    }
+                } finally {
+                    unlink($pidFile);
+                }
             }
         } finally {
             $previous === false ? putenv('EVOLVE_MCP_AMBIENT_SECRET') : putenv('EVOLVE_MCP_AMBIENT_SECRET=' . $previous);
-            unlink($marker);
         }
     }
 

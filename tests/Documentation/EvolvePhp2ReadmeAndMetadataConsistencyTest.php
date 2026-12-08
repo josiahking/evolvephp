@@ -37,6 +37,7 @@ final class EvolvePhp2ReadmeAndMetadataConsistencyTest extends TestCase
                 'docs/rfcs/README.md',
                 'packages/README.md',
             'packages/ai/README.md',
+                'packages/api-keys/README.md',
                 'packages/audit-log/README.md',
                 'packages/bridge-contracts/README.md',
                 'packages/bridge-laravel/README.md',
@@ -71,6 +72,7 @@ final class EvolvePhp2ReadmeAndMetadataConsistencyTest extends TestCase
                 'packages/view-blade/README.md',
                 'packages/view-twig/README.md',
                 'packages/view/README.md',
+                'packages/webhooks/README.md',
                 'skeleton/README.md',
                 'website/README.md',
             ],
@@ -99,7 +101,7 @@ final class EvolvePhp2ReadmeAndMetadataConsistencyTest extends TestCase
         $this->assertMatchesPattern('/not an in-place refactor/i', $content);
         $this->assertMatchesPattern('/package.*root.*quality|quality.*root.*package/is', $content);
         $this->assertMatchesPattern('/runtime framework implementation.*not yet complete|not yet complete.*runtime framework implementation/is', $content);
-        $this->assertMatchesPattern('/packages.*not yet published|not yet published.*packages/is', $content);
+        $this->assertMatchesPattern('/original 34.*Beta distributions|Beta distributions.*original 34/is', $content);
     }
 
     public function testRootReadmeDocumentsPhp84BaselineAndPhp85CiEvidence(): void

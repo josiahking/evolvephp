@@ -37,6 +37,7 @@ final class EvolvePhp2PackageSkeletonTest extends TestCase
             'http-client' => null,
             'module' => null,
             'audit-log' => null,
+            'webhooks' => null,
             'plugin' => null,
             'testing' => null,
         ] as $package => $expectedBin) {
@@ -259,7 +260,7 @@ final class EvolvePhp2PackageSkeletonTest extends TestCase
         $this->assertMatchesPattern('/# EvolvePHP 2 Packages/i', $content);
         $this->assertMatchesPattern('/skeleton|foundation|boundar/i', $content);
         $this->assertMatchesPattern('/runtime adapters remain deferred/i', $content);
-        $this->assertMatchesPattern('/packages.*not yet published|not yet published.*packages/i', $content);
+        $this->assertMatchesPattern('/original 34.*published Beta distributions|published Beta distributions.*original 34/i', $content);
         $this->assertMatchesPattern('/PHP `?\^8\.4`?/i', $content);
         $this->assertMatchesPattern('/arrows.*dependency direction.*not lifecycle invocation/i', $content);
         $this->assertMatchesPattern('/no production dependency on Testing/i', $content);
@@ -469,7 +470,7 @@ final class EvolvePhp2PackageSkeletonTest extends TestCase
 
             $manifest = $this->readJsonFile($package['manifest']);
 
-            if ($package['name'] === 'evolvephp/audit-log') {
+            if (in_array($package['name'], ['evolvephp/audit-log', 'evolvephp/webhooks', 'evolvephp/api-keys'], true)) {
                 $this->assertSame('^1.1 || ^2.0', $manifest['require']['psr/container'] ?? null);
                 $this->assertArrayNotHasKey(
                     'provide',
@@ -1167,6 +1168,39 @@ final class EvolvePhp2PackageSkeletonTest extends TestCase
                 ],
             ],
             [
+                'manifest' => 'packages/webhooks/composer.json',
+                'src' => 'packages/webhooks/src',
+                'name' => 'evolvephp/webhooks',
+                'description' => 'Explicit tenant-scoped outbound webhook module for EvolvePHP 2.',
+                'namespace' => 'Evolve\\Webhooks\\',
+                'require' => [
+                    'php' => '^8.4',
+                    'evolvephp/contracts' => '^2.0',
+                    'evolvephp/database-contracts' => '^2.0',
+                    'evolvephp/i18n' => '^2.0',
+                    'evolvephp/migration' => '^2.0',
+                    'evolvephp/module' => '^2.0',
+                    'evolvephp/secret-contracts' => '^2.0',
+                    'psr/container' => '^1.1 || ^2.0',
+                ],
+            ],
+            [
+                'manifest' => 'packages/api-keys/composer.json',
+                'src' => 'packages/api-keys/src',
+                'name' => 'evolvephp/api-keys',
+                'description' => 'Explicit first-party API key module for EvolvePHP 2.',
+                'namespace' => 'Evolve\\ApiKeys\\',
+                'require' => [
+                    'php' => '^8.4',
+                    'evolvephp/contracts' => '^2.0',
+                    'evolvephp/database-contracts' => '^2.0',
+                    'evolvephp/i18n' => '^2.0',
+                    'evolvephp/migration' => '^2.0',
+                    'evolvephp/module' => '^2.0',
+                    'psr/container' => '^1.1 || ^2.0',
+                ],
+            ],
+            [
                 'manifest' => 'packages/plugin/composer.json',
                 'src' => 'packages/plugin/src',
                 'name' => 'evolvephp/plugin',
@@ -1713,6 +1747,43 @@ final class EvolvePhp2PackageSkeletonTest extends TestCase
                 'Exception/UnauthorizedAuditAccess.php',
                 'RedactionPolicy.php',
                 'SqlAuditStore.php',
+            ],
+            'packages/webhooks/src' => [
+                'DeliveryAttempt.php',
+                'DeliveryResult.php',
+                'DeliveryWork.php',
+                'DestinationPolicy.php',
+                'KeyProvider.php',
+                'ReplayStore.php',
+                'ResponsePolicy.php',
+                'SecretKeyProvider.php',
+                'Signature.php',
+                'SqlWebhookStore.php',
+                'TrustedTransport.php',
+                'Verifier.php',
+                'WebhookAccessPolicy.php',
+                'WebhookDiagnosticLabel.php',
+                'WebhookEvent.php',
+                'WebhookSubscription.php',
+                'Webhooks.php',
+                'WebhooksMigrationContributor.php',
+                'WebhooksModule.php',
+            ],
+            'packages/api-keys/src' => [
+                'ApiKeyAccessPolicy.php',
+                'ApiKeyDiagnosticLabel.php',
+                'ApiKeyIssueRequest.php',
+                'ApiKeyRecord.php',
+                'ApiKeyStore.php',
+                'ApiKeyVerificationRequest.php',
+                'ApiKeyVerificationResult.php',
+                'ApiKeys.php',
+                'ApiKeysMigrationContributor.php',
+                'ApiKeysModule.php',
+                'Exception/InvalidApiKey.php',
+                'Exception/UnauthorizedApiKeyOperation.php',
+                'IssuedApiKey.php',
+                'SqlApiKeyStore.php',
             ],
             'packages/plugin/src' => [
                 'Discovery/ComposerPluginDiscovery.php',

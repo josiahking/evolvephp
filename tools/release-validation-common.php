@@ -723,8 +723,8 @@ function loadReleasePackages(string $root): array
         releaseValidationFail('release-packages.json version must be exactly 1.');
     }
 
-    if (!is_array($map['packages']) || count($map['packages']) !== 35) {
-        releaseValidationFail('release-packages.json must contain exactly thirty-five package entries.');
+    if (!is_array($map['packages']) || count($map['packages']) !== 37) {
+        releaseValidationFail('release-packages.json must contain exactly thirty-seven package entries.');
     }
 
     $expected = array(
@@ -750,6 +750,8 @@ function loadReleasePackages(string $root): array
         array('name' => 'evolvephp/i18n', 'directory' => 'packages/i18n'),
         array('name' => 'evolvephp/module', 'directory' => 'packages/module'),
         array('name' => 'evolvephp/audit-log', 'directory' => 'packages/audit-log'),
+        array('name' => 'evolvephp/webhooks', 'directory' => 'packages/webhooks'),
+        array('name' => 'evolvephp/api-keys', 'directory' => 'packages/api-keys'),
         array('name' => 'evolvephp/plugin', 'directory' => 'packages/plugin'),
         array('name' => 'evolvephp/http', 'directory' => 'packages/http'),
         array('name' => 'evolvephp/insight', 'directory' => 'packages/insight'),
@@ -877,7 +879,19 @@ function removeDirectory(string $path, string $ownedRoot): void
     foreach ($iterator as $entry) {
         $entryPath = $entry->getPathname();
 
-        if ($entry->isDir() && !$entry->isLink()) {
+        if ($entry->isLink()) {
+            if (PHP_OS_FAMILY === 'Windows' && $entry->isDir()) {
+                if (!rmdir($entryPath)) {
+                    releaseValidationFail('Unable to remove temporary directory: ' . $entryPath);
+                }
+            } elseif (!unlink($entryPath)) {
+                releaseValidationFail('Unable to remove temporary file: ' . $entryPath);
+            }
+
+            continue;
+        }
+
+        if ($entry->isDir()) {
             @chmod($entryPath, 0777);
 
             if (!rmdir($entryPath)) {

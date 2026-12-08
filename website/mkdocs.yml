@@ -34,7 +34,16 @@ nav:
       - Packages: next/packages/overview.md
       - MCP: next/packages/mcp.md
       - Redis PSR-16: next/packages/redis.md
+      - Symfony Mailer: next/packages/symfony-mailer.md
+      - Monolog PSR-3: next/packages/monolog.md
+      - Symfony Validator: next/packages/symfony-validator.md
+      - Symfony Rate Limiter: next/packages/symfony-rate-limiter.md
+      - Brick/Money: next/packages/brick-money.md
+      - Ramsey UUID: next/packages/ramsey-uuid.md
+      - Guzzle: next/packages/guzzle.md
       - Audit Log: next/packages/audit-log.md
+      - Webhooks: next/packages/webhooks.md
+      - API Keys: next/packages/api-keys.md
       - Releases: next/project/releases.md
       - RFCs: next/project/rfcs.md
       - Documentation Versioning: next/project/documentation-versioning.md

@@ -143,7 +143,7 @@ final class EvolvePhp2ApplicationSkeletonTest extends TestCase
         $coreManifest = $this->readJsonFile('packages/core/composer.json');
         $skeletonManifest = $this->readJsonFile('skeleton/composer.json');
 
-        $this->assertCount(35, $map['packages']);
+        $this->assertCount(37, $map['packages']);
         $this->assertNotContains('evolvephp/skeleton', $packageNames);
         $this->assertNotContains('skeleton', $packageDirectories);
         $this->assertStringNotContainsString('skeleton', $deptrac);
@@ -200,7 +200,7 @@ final class EvolvePhp2ApplicationSkeletonTest extends TestCase
             $readme,
         );
         $this->assertStringContainsString(
-            'only supported after a clean external create-project validation',
+            'external `create-project` installation have been validated',
             $readme,
         );
         $this->assertDoesNotMatchRegularExpression('/automatic (?:route|command) discovery|autoloaded routes/i', $readme);

@@ -8,7 +8,7 @@ The production manifest includes `evolvephp/view` for explicit application-owned
 
 The manifest also includes `evolvephp/i18n`. Applications choose supported locales and register message sources explicitly; the skeleton supplies no default locale list, automatic negotiation or template translator global. The ordinary PHP-array translation path does not require Intl.
 
-For historical Alpha source-preview context, see [Alpha getting started](https://github.com/josiahking/evolvephp/blob/2.x/docs/alpha/getting-started.md) and [Application foundations](https://github.com/josiahking/evolvephp/blob/2.x/docs/alpha/application-foundations.md). All 34 first-party framework packages have publicly verified Beta distributions, but the standalone `evolvephp/skeleton` project is a separate publication with its own acceptance gates.
+For historical Alpha source-preview context, see [Alpha getting started](https://github.com/josiahking/evolvephp/blob/2.x/docs/alpha/getting-started.md) and [Application foundations](https://github.com/josiahking/evolvephp/blob/2.x/docs/alpha/application-foundations.md). All 34 first-party framework packages have publicly verified Beta distributions. The standalone `evolvephp/skeleton:2.0.0-beta.1` project is also publicly available. These publications are separate from a coordinated framework-wide Beta release announcement.
 
 ## CLI
 
@@ -41,11 +41,13 @@ Local prerelease create-project validation is repository-owned and available fro
 composer release:skeleton:validate
 ```
 
-That validation exercises Composer create-project using isolated local Beta-labelled package fixtures with Packagist and Composer network access disabled. It preserves the verified CLI, generator, independent module and production `--no-dev` checks. This offline test does **not** prove that the separately published skeleton is available from Packagist.
+That validation exercises Composer create-project using isolated local Beta-labelled package fixtures with Packagist and Composer network access disabled. It preserves the verified CLI, generator, independent module and production `--no-dev` checks. It also confirms that Audit Log, Webhooks and API Keys are absent from the default application, installs them only after an explicit application-owned Composer opt-in, runs their installed smoke fixtures, and checks explicit module enablement and no-dev retention. Registration and boot leave migrations and network delivery under application control. This offline test does **not** prove that the separately published skeleton is available from Packagist.
 
-## Public Beta installation (publication-dependent)
+Audit Log, Webhooks and API Keys are source-only modules in the current 37-package source inventory. They were not among the 34 originally published framework Beta packages. The local synthetic Beta tags used by validation are not public releases; do not treat them as public Composer installation targets.
 
-The skeleton is a separate Composer `project`, not an additional framework runtime package. **The standalone skeleton is not yet independently published.** The intended public installer requires an independently published `2.0.0-beta.1` skeleton tag, verified Packagist metadata and is **only supported after a clean external create-project validation**:
+## Public Beta installation
+
+The skeleton is a separate Composer `project`, not an additional framework runtime package. `evolvephp/skeleton:2.0.0-beta.1` is publicly available through Composer. Its published tag, Packagist metadata and external `create-project` installation have been validated:
 
 ```bash
 composer create-project evolvephp/skeleton my-app 2.0.0-beta.1
@@ -54,7 +56,7 @@ php bin/evolve doctor
 php bin/evolve route:list
 ```
 
-Consult the actual published skeleton version and release-readiness evidence before using these instructions. A successfully validated framework-package consumer does not, by itself, establish public skeleton availability. This template remains pre-release and is not production-ready.
+External consumer validation covered public installation, production-only dependencies, full development dependencies, Composer autoload, `doctor` and `route:list`. This does not establish that framework test suites, static analysis, security review, performance budgets or all runtime environments passed. The coordinated framework-wide Beta release has not been announced. EvolvePHP 2 remains experimental, pre-release and not production-ready.
 
 ## Generators
 

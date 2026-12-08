@@ -57,7 +57,7 @@ final class EvolvePhp2ReleasePackageExecutorTest extends TestCase
         $before = $this->state();
         $first = (new ReleasePackageExecutor())->prepare(self::$plan, self::$fixture->path);
         $this->assertSame($first, (new ReleasePackageExecutor())->prepare(self::$plan, self::$fixture->path));
-        $this->assertCount(35, self::$plan['packages']);
+        $this->assertCount(37, self::$plan['packages']);
         $this->assertFalse($first['publication_enabled']);
         $this->assertSame('unverified', $first['destination_ownership']);
         $this->assertSame('unverified', $first['remote_state']);
@@ -295,7 +295,8 @@ final class EvolvePhp2ReleasePackageExecutorTest extends TestCase
         $manual = file_get_contents($root . '/website/docs/next/project/releases.md');
         $this->assertStringContainsString('Future execution requires a separately reviewed authorization artifact', $development);
         $this->assertStringContainsString('No publication path is implemented here', $development);
-        $this->assertStringContainsString('Public Beta and Packagist availability remain pending', $manual);
+        $this->assertStringContainsString('The original 34 first-party packages have public Beta distributions', $manual);
+        $this->assertStringContainsString('The coordinated framework release is a distinct decision tracked through GitHub Releases.', $manual);
     }
 
     /**
