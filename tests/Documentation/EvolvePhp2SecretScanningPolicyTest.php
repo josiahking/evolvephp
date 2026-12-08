@@ -60,6 +60,12 @@ final class EvolvePhp2SecretScanningPolicyTest extends TestCase
         self::assertStringContainsString('status=execution-error', $runner);
         self::assertStringContainsString('status=timeout', $runner);
         self::assertStringContainsString('status=incomplete', $runner);
+        self::assertStringContainsString('unsupported-binary-history status=incomplete', $runner);
+        self::assertStringContainsString('unsupported-binary-snapshot status=incomplete', $runner);
+        $authorized = 'DEVELOPMENT.md|website/docs/next/packages/redis.md|.github/workflows/redis-compatibility.yml|tests/Documentation/EvolvePhp2RedisCompatibilitySecurityPolicyTest.php|tools/security/scan-secrets.sh|tools/security/test-secret-scan.sh|tests/Documentation/EvolvePhp2SecretScanningPolicyTest.php';
+        self::assertStringContainsString($authorized, $runner);
+        self::assertStringContainsString('for path in DEVELOPMENT.md website/docs/next/packages/redis.md .github/workflows/redis-compatibility.yml tests/Documentation/EvolvePhp2RedisCompatibilitySecurityPolicyTest.php tools/security/scan-secrets.sh tools/security/test-secret-scan.sh tests/Documentation/EvolvePhp2SecretScanningPolicyTest.php; do', $runner);
+        self::assertStringNotContainsString('.github/workflows/security.yml|tools/security/scan-secrets.sh', $runner);
         self::assertStringContainsString('introduced-then-removed', $tests);
         self::assertStringContainsString('merge-resolution-introduction', $tests);
         self::assertStringContainsString('invalid-artifact-checksum', $tests);
@@ -68,6 +74,12 @@ final class EvolvePhp2SecretScanningPolicyTest extends TestCase
         self::assertStringContainsString('missing-tracked-blob', $tests);
         self::assertStringContainsString('unsupported-tracked-entry', $tests);
         self::assertStringContainsString('unexpected-candidate-path', $tests);
+        self::assertStringContainsString('unexpected-security-workflow', $tests);
+        self::assertStringContainsString('authorized-seven-path-overlay', $tests);
+        self::assertStringContainsString('unreviewed-binary-documentation', $tests);
+        self::assertStringContainsString('text-finding-with-binary-history', $tests);
+        self::assertStringContainsString('unreviewed-binary-candidate', $tests);
+        self::assertStringContainsString('unreviewed-signature-binary-candidate', $tests);
         self::assertStringNotContainsString('--baseline-path', $runner);
     }
 
