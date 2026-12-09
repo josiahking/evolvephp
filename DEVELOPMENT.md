@@ -448,6 +448,18 @@ CI executes the supply-chain gate through the required `Policy (PHP 8.4)` job af
 
 Dependabot alerts and Dependabot security updates are GitHub settings. `.github/dependabot.yml` alone does not prove those GitHub settings are enabled.
 
+## Runtime Security Verification
+
+Treat the PHP 8.4 minimum and the PHP 8.4/8.5 CI matrix as language and tested-workspace compatibility evidence, not proof that every installed runtime has current security fixes. Track upstream PHP security advisories and supported release branches. Separate findings by owner and evidence: upstream interpreter vulnerabilities; vendor distribution and bundled-library vulnerabilities; EvolvePHP-owned security defects; operator-controlled deployment risks; and unverified or conditional security exposure. Record the affected component, version or vendor build, reachable deployment path, advisory or fix evidence, and the checks actually performed. Do not convert a suspected exposure into a confirmed EvolvePHP defect without evidence.
+
+Record the exact executable path, SAPI, build and distribution provenance for each runtime being assessed. Obtain the vendor's release or security record for the installed build, including any vendor-maintained patch set. Do not infer patch status from a version string alone; require evidence for vendor backports. Inspect installed PHP CLI, PHP-FPM, Apache module and other deployed SAPIs separately, including their effective INI files and loaded extensions. Check required and optional extensions and their linked or bundled native libraries against applicable security notices. Composer's platform requirement checks and dependency audit cannot establish the patch status of the interpreter, extensions or native libraries.
+
+For each production deployment, review production INI configuration, error disclosure, session security and extension minimization. In persistent workers, test request-state cleanup after successful and failed requests, verify isolation across consecutive requests, and set process recycling appropriate to the application's state and memory behavior. For containers, record container image provenance and the supported base image, assess vulnerabilities in the whole image, consider digest pinning, run with least privilege, and rebuild and redeploy after applicable security updates. Pinning a digest alone does not update its contents.
+
+Keep verification tied to the actual target environment. Capture the commands, binary paths, configuration and advisory sources used, plus the result and limits of each check. Report unavailable or unassured runtime checks as NOT RUN, and distinguish local development evidence from deployed SAPI evidence. An unavailable external scanner or an unrelated upstream defect is not an unconditional framework-development blocker. Triage a relevant finding by reachability and ownership under [SECURITY.md](SECURITY.md); apply the existing review and release gates to EvolvePHP-owned fixes. These checks do not make EvolvePHP a guarantor of runtime security.
+
+The legacy PHP 7.4 client is isolated from EvolvePHP 2 Core runtime requirements. Its dedicated compatibility job validates that client only; it neither establishes Core compatibility with PHP 7.4 nor confirms PHP 7.4 security support.
+
 ## Secret Scanning
 
 The standalone `.github/workflows/security.yml` runs Gitleaks 8.30.1 (MIT licence) for pull requests into `2.x`, pushes to `2.x`, a weekly schedule and manual dispatch on `2.x`. It is development and CI tooling, not an EvolvePHP runtime dependency. It does not duplicate Composer auditing, PHP quality checks or documentation validation. Gitleaks is currently maintained primarily for security patches, so its detection rules and coverage need periodic review.
