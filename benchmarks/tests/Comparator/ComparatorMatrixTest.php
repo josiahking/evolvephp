@@ -206,8 +206,8 @@ final class ComparatorMatrixTest extends TestCase
         $matrix = ComparatorMatrix::fromJsonFile($matrixPath);
 
         $expected = [
-            'laravel' => ['package' => 'laravel/framework', 'version' => '13.40.0', 'constraint' => '13.40.0'],
-            'symfony' => ['package' => 'symfony/http-kernel', 'version' => '8.1.5', 'constraint' => '8.1.5'],
+            'laravel' => ['package' => 'laravel/framework', 'version' => '13.44.1', 'constraint' => '13.44.1'],
+            'symfony' => ['package' => 'symfony/http-kernel', 'version' => '8.1.12', 'constraint' => '8.1.12'],
             'slim' => ['package' => 'slim/slim', 'version' => '4.15.2', 'constraint' => '4.15.2'],
             'phalcon' => ['package' => 'ext-phalcon', 'version' => '5.20.3', 'constraint' => 'suggest ext-phalcon 5.20.3'],
         ];
@@ -237,6 +237,25 @@ final class ComparatorMatrixTest extends TestCase
 
             $this->assertSame($comparator['composer_constraint'], $manifest['require'][$package] ?? null);
             $this->assertSame($comparator['framework_version'], ltrim($this->lockedVersion($lock, $package), 'v'));
+        }
+    }
+
+    public function testSymfonyHttpFoundationMeetsKernelMinimumAndMatrixMatchesResolvedComponents(): void
+    {
+        $matrix = $this->readJsonFile($this->fixtureDir . DIRECTORY_SEPARATOR . 'matrix.json');
+        $symfony = null;
+        foreach ($matrix['comparators'] as $comparator) {
+            if ($comparator['id'] === 'symfony') {
+                $symfony = $comparator;
+                break;
+            }
+        }
+        $this->assertIsArray($symfony);
+        $manifest = $this->readJsonFile($this->fixtureDir . DIRECTORY_SEPARATOR . 'symfony/composer.json');
+        $lock = $this->readJsonFile($this->fixtureDir . DIRECTORY_SEPARATOR . 'symfony/composer.lock');
+        $this->assertSame('8.1.12', $manifest['require']['symfony/http-foundation']);
+        foreach ($symfony['configuration']['components'] as $package => $version) {
+            $this->assertSame($version, ltrim($this->lockedVersion($lock, $package), 'v'));
         }
     }
 

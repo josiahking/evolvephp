@@ -37,11 +37,31 @@ jobs:
         with:
           php-version: '8.4'
           extensions: intl
-          tools: composer:v2
+          tools: composer:2.11.3
           coverage: none
 
+      - name: Verify Composer release artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          composer_phar=$(readlink -f "$(type -P composer)")
+          test "$(command -v composer)" = "$(type -P composer)"
+          printf '%s  %s\n' 04f8b003da4e3a2459056591fbfebd02b4dc3e5adeb158616b90cf55a65113ec "$composer_phar" | sha256sum --check --status
+          "$composer_phar" --version --no-ansi | grep -Eq '^Composer version 2\.11\.3( |$)'
+
       - name: Validate root Composer manifest and lockfile
-        run: composer validate --strict --check-lock
+        shell: bash
+        run: |
+          set -euo pipefail
+          composer validate --strict --check-lock --no-plugins
+          sha256sum composer.lock > "$RUNNER_TEMP/root-lock.sha256"
+
+      - name: Audit locked root dependencies before install
+        shell: bash
+        run: |
+          set -euo pipefail
+          composer audit --locked --abandoned=fail --no-plugins --no-interaction
+          sha256sum --check --status "$RUNNER_TEMP/root-lock.sha256"
 
       - name: Validate local release plan
         run: composer release:plan
@@ -63,7 +83,12 @@ jobs:
           fi
 
       - name: Install root dependencies
-        run: composer install --no-interaction --no-progress --prefer-dist
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum --check --status "$RUNNER_TEMP/root-lock.sha256"
+          composer install --no-interaction --no-progress --prefer-dist --no-scripts --no-plugins
+          sha256sum --check --status "$RUNNER_TEMP/root-lock.sha256"
 
       - name: Run legacy remote client static analysis
         run: php vendor/bin/phpstan analyse --configuration compat/legacy-http-client/phpstan.neon.dist --memory-limit=1G --no-progress
@@ -97,14 +122,87 @@ jobs:
         uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
         with:
           php-version: '8.4'
-          tools: composer:v2
+          tools: composer:2.11.3
           coverage: none
 
+      - name: Verify Composer release artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          composer_phar=$(readlink -f "$(type -P composer)")
+          test "$(command -v composer)" = "$(type -P composer)"
+          printf '%s  %s\n' 04f8b003da4e3a2459056591fbfebd02b4dc3e5adeb158616b90cf55a65113ec "$composer_phar" | sha256sum --check --status
+          "$composer_phar" --version --no-ansi | grep -Eq '^Composer version 2\.11\.3( |$)'
+
       - name: Validate benchmark Composer manifest and lockfile
-        run: composer validate --working-dir=benchmarks --strict --check-lock
+        shell: bash
+        run: |
+          set -euo pipefail
+          composer validate --working-dir=benchmarks --strict --check-lock --no-plugins
+          sha256sum benchmarks/composer.lock > "$RUNNER_TEMP/benchmark-lock.sha256"
+
+      - name: Audit locked benchmark dependencies before install
+        shell: bash
+        run: |
+          set -euo pipefail
+          # PH11-9-7-BENCH-DOCTRINE-20261210 is limited to the benchmark dev lock.
+          php -r '
+            $manifest = json_decode(file_get_contents("benchmarks/composer.json"), true, 512, JSON_THROW_ON_ERROR);
+            $lock = json_decode(file_get_contents("benchmarks/composer.lock"), true, 512, JSON_THROW_ON_ERROR);
+            if (isset($manifest["config"]["policy"]["abandoned"]["ignore"])
+                || isset($manifest["config"]["audit"]["ignore-abandoned"])
+                || ($manifest["config"]["policy"]["abandoned"]["audit"] ?? null) !== "fail"
+                || isset($manifest["config"]["policy"]["advisories"]) || isset($manifest["config"]["policy"]["malware"])
+                || gmdate("Y-m-d") >= "2027-03-10") { exit(1); }
+            $prod = array_column($lock["packages"], null, "name");
+            $dev = array_column($lock["packages-dev"], null, "name");
+            if (isset($prod["doctrine/annotations"]) || ($dev["doctrine/annotations"]["version"] ?? null) !== "2.0.2"
+                || ($dev["phpbench/phpbench"]["version"] ?? null) !== "1.7.0"
+                || ($manifest["require-dev"]["phpbench/phpbench"] ?? null) !== "^1.7"
+                || ($dev["phpbench/phpbench"]["require"]["doctrine/annotations"] ?? null) !== "^2.0") { exit(1); }
+            $owners = [];
+            foreach (array_merge($lock["packages"], $lock["packages-dev"]) as $package) {
+                if (isset($package["require"]["doctrine/annotations"])) { $owners[] = $package["name"]; }
+            }
+            if ($owners !== ["phpbench/phpbench"]) { exit(1); }
+          '
+          set +e
+          composer audit --working-dir=benchmarks --locked --abandoned=fail --format=json --no-plugins --no-interaction > "$RUNNER_TEMP/benchmark-audit-unfiltered.json"
+          unfiltered_rc=$?
+          set -e
+          php -r '
+            $audit = json_decode(file_get_contents($argv[1]), true, 512, JSON_THROW_ON_ERROR);
+            if ((int) $argv[2] !== 1 || array_keys($audit) !== ["advisories", "abandoned", "filter", "cooldown"]
+                || $audit["advisories"] !== [] || $audit["abandoned"] !== ["doctrine/annotations" => null]
+                || $audit["filter"] !== [] || $audit["cooldown"] !== []) { exit(1); }
+          ' "$RUNNER_TEMP/benchmark-audit-unfiltered.json" "$unfiltered_rc"
+          audit_dir=$(mktemp -d "$RUNNER_TEMP/benchmark-disposition.XXXXXX")
+          php -r '
+            $manifest = json_decode(file_get_contents("benchmarks/composer.json"), true, 512, JSON_THROW_ON_ERROR);
+            $expected = ["doctrine/annotations" => [
+                "constraint" => "2.0.2", "on-block" => false, "on-audit" => true,
+                "reason" => "PH11-9-7-BENCH-DOCTRINE-20261210: benchmark development dependency via phpbench/phpbench 1.7.0; expires at Phase 11.9.9 acceptance or 2027-03-10, whichever occurs first"
+            ]];
+            $manifest["config"]["policy"]["abandoned"]["ignore"] = $expected;
+            file_put_contents($argv[1], json_encode($manifest, JSON_THROW_ON_ERROR));
+          ' "$audit_dir/composer.json"
+          cp benchmarks/composer.lock "$audit_dir/composer.lock"
+          composer audit --working-dir="$audit_dir" --locked --abandoned=fail --format=json --no-plugins --no-interaction > "$RUNNER_TEMP/benchmark-audit-disposition.json"
+          php -r '
+            $audit = json_decode(file_get_contents($argv[1]), true, 512, JSON_THROW_ON_ERROR);
+            if (array_keys($audit) !== ["advisories", "abandoned", "filter", "cooldown"]
+                || $audit["advisories"] !== [] || $audit["abandoned"] !== []
+                || $audit["filter"] !== [] || $audit["cooldown"] !== []) { exit(1); }
+          ' "$RUNNER_TEMP/benchmark-audit-disposition.json"
+          sha256sum --check --status "$RUNNER_TEMP/benchmark-lock.sha256"
 
       - name: Install benchmark dependencies
-        run: composer install --working-dir=benchmarks --no-interaction --no-progress --prefer-dist
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum --check --status "$RUNNER_TEMP/benchmark-lock.sha256"
+          composer install --working-dir=benchmarks --no-interaction --no-progress --prefer-dist --no-scripts --no-plugins
+          sha256sum --check --status "$RUNNER_TEMP/benchmark-lock.sha256"
 
       - name: Run CI-safe benchmark policy checks
         run: composer --working-dir=benchmarks ci:policy
@@ -131,14 +229,39 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           extensions: intl
-          tools: composer:v2
+          tools: composer:2.11.3
           coverage: none
 
+      - name: Verify Composer release artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          composer_phar=$(readlink -f "$(type -P composer)")
+          test "$(command -v composer)" = "$(type -P composer)"
+          printf '%s  %s\n' 04f8b003da4e3a2459056591fbfebd02b4dc3e5adeb158616b90cf55a65113ec "$composer_phar" | sha256sum --check --status
+          "$composer_phar" --version --no-ansi | grep -Eq '^Composer version 2\.11\.3( |$)'
+
       - name: Validate root Composer manifest and lockfile
-        run: composer validate --strict --check-lock
+        shell: bash
+        run: |
+          set -euo pipefail
+          composer validate --strict --check-lock --no-plugins
+          sha256sum composer.lock > "$RUNNER_TEMP/root-lock.sha256"
+
+      - name: Audit locked root dependencies before install
+        shell: bash
+        run: |
+          set -euo pipefail
+          composer audit --locked --abandoned=fail --no-plugins --no-interaction
+          sha256sum --check --status "$RUNNER_TEMP/root-lock.sha256"
 
       - name: Install root dependencies
-        run: composer install --no-interaction --no-progress --prefer-dist
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum --check --status "$RUNNER_TEMP/root-lock.sha256"
+          composer install --no-interaction --no-progress --prefer-dist --no-scripts --no-plugins
+          sha256sum --check --status "$RUNNER_TEMP/root-lock.sha256"
 
       - name: Run root quality
         run: composer quality
@@ -158,10 +281,19 @@ jobs:
         with:
           php-version: ${{ env.LEGACY_REMOTE_CLIENT_PHP }}
           extensions: curl
-          tools: composer:v2
+          tools: composer:2.11.3
           coverage: none
         env:
           fail-fast: true
+
+      - name: Verify Composer release artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          composer_phar=$(readlink -f "$(type -P composer)")
+          test "$(command -v composer)" = "$(type -P composer)"
+          printf '%s  %s\n' 04f8b003da4e3a2459056591fbfebd02b4dc3e5adeb158616b90cf55a65113ec "$composer_phar" | sha256sum --check --status
+          "$composer_phar" --version --no-ansi | grep -Eq '^Composer version 2\.11\.3( |$)'
 
       - name: Validate legacy remote client Composer manifest
         run: composer validate --working-dir=compat/legacy-http-client --strict

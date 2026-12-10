@@ -791,7 +791,7 @@ final class EvolvePhp2ReleaseSplitAndConsumerValidationTest extends TestCase
             $path = $manifest['repositories'][0];
             $this->assertSame('path', $path['type']);
             $this->assertFalse($path['options']['symlink']);
-            $this->assertSame('3.1.0', $path['options']['versions']['guzzlehttp/psr7']);
+            $this->assertSame($psr7['version'], $path['options']['versions']['guzzlehttp/psr7']);
             $this->assertSame(array_keys($offline['versions']), $path['only']);
             $this->assertTrue($path['canonical']);
             foreach ($offline['versions'] as $name => $version) {

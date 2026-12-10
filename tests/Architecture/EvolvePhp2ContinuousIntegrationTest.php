@@ -63,7 +63,8 @@ final class EvolvePhp2ContinuousIntegrationTest extends TestCase
         $this->assertSame(4, preg_match_all('/uses:\s*shivammathur\/setup-php@' . $setupPhpSha . '\s+# 2\.37\.2/', $this->workflow, $matches));
         $this->assertSame(8, preg_match_all('/uses:\s*[^@\s]+@[0-9a-f]{40}\s+# (?:v7\.0\.1|2\.37\.2)/', $this->workflow, $matches));
         $this->assertMatchesPattern('/persist-credentials:\s*false/', $this->workflow);
-        $this->assertSame(4, preg_match_all('/tools:\s*composer:v2/', $this->workflow, $matches));
+        $this->assertSame(4, preg_match_all('/tools:\s*composer:2\.11\.3/', $this->workflow, $matches));
+        $this->assertDoesNotMatchPattern('/tools:\s*composer:v2/', $this->workflow);
         $this->assertSame(4, preg_match_all('/coverage:\s*none/', $this->workflow, $matches));
         $this->assertDoesNotMatchPattern('/actions\/checkout@(?:v[0-9]+|main)|shivammathur\/setup-php@(?:v[0-9]+|main)/', $this->workflow);
         $this->assertDoesNotMatchPattern('/uses:\s*(?!actions\/checkout@|shivammathur\/setup-php@)[^@\s]+@/', $this->workflow);
@@ -97,11 +98,13 @@ final class EvolvePhp2ContinuousIntegrationTest extends TestCase
     {
         $job = $this->extractJob('policy');
 
-        $this->assertSame(12, preg_match_all('/^ {6}- name: ([^\r\n]+)\r?$/m', $job, $steps));
+        $this->assertSame(14, preg_match_all('/^ {6}- name: ([^\r\n]+)\r?$/m', $job, $steps));
         $this->assertSame([
             'Checkout repository',
             'Set up PHP',
+            'Verify Composer release artifact',
             'Validate root Composer manifest and lockfile',
+            'Audit locked root dependencies before install',
             'Validate local release plan',
             'Validate publisher preparation boundaries',
             'Install root dependencies',

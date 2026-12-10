@@ -414,6 +414,12 @@ No package is published by `release:validate`, `release:split:validate`, `releas
 
 ## Supply-Chain Security
 
+Quality, Documentation and isolated Redis consumer CI provision Composer 2.11.3. Before dependency operations, each job resolves the executable path to the actual PHAR, checks that artifact against the reviewed official SHA-256 `04f8b003da4e3a2459056591fbfebd02b4dc3e5adeb158616b90cf55a65113ec`, and requires the exact 2.11.3 version. A mismatch fails the job; there is no self-update or installer fallback. The PHP 7.4 lane remains a validation-only client check.
+
+Quality and Documentation CI validate the root or benchmark manifest and lockfile, capture its SHA-256, run `composer audit --locked --abandoned=fail --no-plugins --no-interaction`, and only then install locked dependencies with scripts and plugins disabled. The benchmark job additionally records an unfiltered audit and applies the narrow disposition below before installation. They check the original hash immediately after the audit, before installation and after installation. The isolated Redis consumer keeps its resolve, validate, hash, audit, install and lock-integrity sequence; live Redis service coverage remains suspended. A successful advisory audit covers the checked dependency lock at that time, not the PHP runtime, every upstream package artifact or all deployment exposure.
+
+A temporary exception applies only to abandoned `doctrine/annotations` 2.0.2 in the benchmark development lock, required by `phpbench/phpbench` 1.7.0. The committed benchmark manifest remains strict, so a direct local `composer audit --working-dir=benchmarks --locked --abandoned=fail` exits 1. CI checks the exact dependency path, absence from production packages, and expiry date, then audits a temporary isolated manifest containing the version-scoped `policy.abandoned.ignore` disposition. CI saves both the raw RC1 audit and the disposed audit, and requires no advisories, malware, other policy findings or other abandoned packages. Root, production and comparator audits remain strict. This acknowledges upstream maintenance risk; it does not resolve abandonment or waive vulnerabilities. Reassess the exception at the next supply-chain review and remove it when PHPBench no longer requires Doctrine Annotations or by 2027-03-10, whichever comes first. PHPBench modernization remains part of benchmark maintenance. This exception is not a stable-release waiver.
+
 Run the Composer lockfile security audit:
 
 ```bash
@@ -444,9 +450,11 @@ composer supply-chain
 
 `supply-chain` runs `security:audit` and then `licenses:check`. It is distinct from deterministic normal Composer quality tooling: `quality` remains the architecture, static-analysis, style and PHPUnit aggregate, while `supply-chain` may require network access for fresh remote advisory data.
 
-CI executes the supply-chain gate through the required `Policy (PHP 8.4)` job after root dependencies are installed and before root policy tests. Dependabot version updates are repository-owned in `.github/dependabot.yml`: Composer updates watch `/`, GitHub Actions updates watch `/`, and internal EvolvePHP path packages are excluded from Composer version-update pull requests.
+CI executes the supply-chain gate through the required `Policy (PHP 8.4)` job after root dependencies are installed and before root policy tests; its earlier locked advisory audit prevents installation after a known advisory or abandoned-package finding. Dependabot version updates are repository-owned in `.github/dependabot.yml`: Composer updates watch `/`, GitHub Actions updates watch `/`, and internal EvolvePHP path packages are excluded from Composer version-update pull requests.
 
 Dependabot alerts and Dependabot security updates are GitHub settings. `.github/dependabot.yml` alone does not prove those GitHub settings are enabled.
+
+The independent Laravel comparator manifest and lock currently identify `laravel/framework 13.44.1`; the comparator matrix and guide record that exact lock identity. The Symfony comparator now locks `symfony/http-kernel 8.1.12` and its required `symfony/http-foundation 8.1.12` for the stated CVE-2026-133743 correction. Composer generated the lock under verified PHP 8.4.28 and Composer 2.11.3 with isolated home/cache; only those two package versions changed. Historical benchmark results remain tied to their original inputs and are not directly comparable with new dependency inputs. No release planning, pilot executor or publication safeguard is relaxed by comparator work.
 
 ## Runtime Security Verification
 
@@ -893,7 +901,7 @@ It runs for pull requests targeting `2.x`, pushes to `2.x` and manual dispatch. 
 
 All jobs run on the explicit Ubuntu 24.04 runner, using the `ubuntu-24.04` label. The workflow has no initial dependency cache.
 
-The policy job runs on PHP 8.4. The `Policy (PHP 8.4)` job validates the root Composer manifest and lockfile before installation, installs root dependencies from the committed lockfile with `composer install`, validates the local release plan, runs package split validation, runs prerelease consumer validation, runs skeleton create-project validation, runs supply-chain checks and runs the root Architecture and Documentation policy tests through root PHPUnit 13:
+The policy job runs on PHP 8.4. The `Policy (PHP 8.4)` job verifies Composer 2.11.3 and its PHAR hash, validates the root Composer manifest and lockfile, audits the locked dependency set before installation, installs root dependencies from the committed lockfile with scripts and plugins disabled, verifies that installation did not mutate the lockfile, validates the local release plan, runs package split validation, runs prerelease consumer validation, runs skeleton create-project validation, runs supply-chain checks and runs the root Architecture and Documentation policy tests through root PHPUnit 13:
 
 ```bash
 php vendor/bin/phpunit --configuration phpunit.xml.dist tests/Architecture tests/Documentation
@@ -903,7 +911,7 @@ Those root policy tests validate EvolvePHP 2 repository governance and documenta
 
 The required `Workspace quality (PHP 8.4)` and `Workspace quality (PHP 8.5)` context names are preserved for governance compatibility. The word `Workspace` in those protected job names no longer means a tracked `workspace/` directory exists.
 
-The root quality matrix runs PHP 8.4 and PHP 8.5. Each matrix entry validates Composer metadata before installation, installs from `composer.lock`, and runs:
+The root quality matrix runs PHP 8.4 and PHP 8.5. Each matrix entry verifies Composer identity, validates Composer metadata, audits the lock before installation, installs from `composer.lock` with scripts and plugins disabled, verifies lockfile integrity, and runs:
 
 The MCP client STDIO integration suite runs in both Ubuntu matrix jobs. It exercises Linux PHP only; native Windows PHP STDIO is refused in 2.0 Beta and deferred to the 2.1 follow-up. HTTP client mode remains supported on Windows.
 

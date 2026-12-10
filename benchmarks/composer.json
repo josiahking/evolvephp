@@ -76,6 +76,11 @@
     },
     "config": {
         "sort-packages": true,
+        "policy": {
+            "abandoned": {
+                "audit": "fail"
+            }
+        },
         "allow-plugins": {
             "php-http/discovery": false,
             "tbachert/spi": false
