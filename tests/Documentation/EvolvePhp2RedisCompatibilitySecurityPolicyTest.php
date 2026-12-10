@@ -50,6 +50,11 @@ final class EvolvePhp2RedisCompatibilitySecurityPolicyTest extends TestCase
             'audited lock not checked' => str_replace('sha256sum --check --status "$RUNNER_TEMP/redis-consumer-lock.sha256"', ':', $workflow),
             'extension path removed' => str_replace('client: [predis, extension]', 'client: [predis]', $workflow),
             'Predis path removed' => str_replace('client: [predis, extension]', 'client: [extension]', $workflow),
+            'description removed' => preg_replace('/^            "description": [^\r\n]*\R/m', '', $workflow),
+            'description blank' => str_replace('"description": "Isolated Redis PSR-16 compatibility test consumer."', '"description": ""', $workflow),
+            'description invalid type' => str_replace('"description": "Isolated Redis PSR-16 compatibility test consumer."', '"description": 1', $workflow),
+            'license removed' => preg_replace('/^            "license": [^\r\n]*\R/m', '', $workflow),
+            'license invalid' => str_replace('"license": "BSD-3-Clause"', '"license": "Proprietary"', $workflow),
         ];
 
         foreach ($mutations as $name => $mutated) {
@@ -87,6 +92,18 @@ final class EvolvePhp2RedisCompatibilitySecurityPolicyTest extends TestCase
         }
         if (!preg_match('/^\s*set -euo pipefail\s*$/m', $workflow)) {
             $violations[] = 'fail closed shell required';
+        }
+        if (!preg_match('/^\s*cat > "\$RUNNER_TEMP\/redis-consumer\/composer\.json" <<JSON\R(?P<manifest>.*?)^\s*JSON\s*$/ms', $workflow, $manifestMatch)) {
+            $violations[] = 'isolated consumer manifest required';
+        } else {
+            $manifest = json_decode($manifestMatch['manifest'], true);
+            if (!is_array($manifest)
+                || !isset($manifest['description'])
+                || !is_string($manifest['description'])
+                || trim($manifest['description']) === ''
+                || ($manifest['license'] ?? null) !== 'BSD-3-Clause') {
+                $violations[] = 'consumer description and BSD-3-Clause license required';
+            }
         }
 
         $commands = [];

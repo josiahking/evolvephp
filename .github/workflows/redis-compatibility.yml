@@ -46,6 +46,8 @@ jobs:
           cat > "$RUNNER_TEMP/redis-consumer/composer.json" <<JSON
           {
             "name": "evolvephp/redis-compatibility-consumer",
+            "description": "Isolated Redis PSR-16 compatibility test consumer.",
+            "license": "BSD-3-Clause",
             "type": "project",
             "repositories": [
               {"type":"path","url":"$GITHUB_WORKSPACE/packages/core","options":{"versions":{"evolvephp/core":"2.0.x-dev"},"symlink":false}},
