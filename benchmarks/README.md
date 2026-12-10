@@ -14,6 +14,8 @@ composer update --working-dir=benchmarks --no-interaction
 
 Benchmark-only dependencies are installed inside `benchmarks/vendor/` and locked in `benchmarks/composer.lock`.
 
+The benchmark development lock has a temporary exception for abandoned `doctrine/annotations` 2.0.2, required only by `phpbench/phpbench` 1.7.0. The committed manifest has no abandonment ignore: a direct locked audit reports Doctrine and exits 1. CI checks the exact dependency path and expiry, then applies a package and version scoped Composer rule only in a temporary isolated audit manifest. It retains the raw RC1 result and requires a clean disposed audit before installation. Security advisories, malware, other abandoned packages and unexpected policy findings still fail. The exception does not cover root or production dependencies, resolve upstream maintenance risk, or waive stable-release checks. Reassess the exception at the next supply-chain review and remove it when PHPBench drops the dependency or by 2027-03-10, whichever comes first. PHPBench modernization remains part of benchmark maintenance.
+
 ## Protocol
 
 The primary comparison lane is PHP 8.4 with OPcache enabled, JIT disabled, production-like framework configuration, and no debugging or profiling extension altering timings. PHP 8.5 results may be useful, but they must not be combined with PHP 8.4 results as if they came from the same environment.
@@ -216,14 +218,14 @@ The comparator matrix records these selected versions and lockfile hashes:
 | Comparator | Package | Version | Constraint | Lockfile SHA-256 |
 | --- | --- | --- | --- | --- |
 | EvolvePHP | `evolvephp/http` | `2.0.x-dev` | `^2.0@dev` | `f792575ec5491c8d3aa171ba5f7de3b38558bfbd82b977beea45e603fd79e491` |
-| Laravel | `laravel/framework` | `13.40.0` | `13.40.0` | `bd8c4f23d172ccc751834818bf7201d710726099c550bb9b3fd482472e741f3d` |
-| Symfony | `symfony/http-kernel` | `8.1.5` | `8.1.5` | `d93fdac19b2cdd5379e5700a8146bb705c9b516c9ec9a0709dcd785be9b1e1d6` |
+| Laravel | `laravel/framework` | `13.44.1` | `13.44.1` | `0d02e3f018007401b4bb82d02e2936696ee5eea01d37a0f17f41f292c6120735` |
+| Symfony | `symfony/http-kernel` | `8.1.12` | `8.1.12` | `f618b0f3c05845a14cbeb07d4738b0792e2bcc7b3326052d93874468905db595` |
 | Slim | `slim/slim` | `4.15.2` | `4.15.2` | `87370678970fe51c62c6a4cd4e4ca7b3600b22c84a2a5b920e2b8527a2e089a7` |
 | Phalcon | `ext-phalcon` | `5.20.3` expected | `suggest ext-phalcon 5.20.3` | `1e6b5f4b3d70a3e0d5a74eaa55dec95bde1e1d2b33e1c64dc4a737ad8cd01562` |
 
-The Symfony fixture represents the Symfony 8.1 framework line using `symfony/event-dispatcher 8.1.5`, `symfony/http-foundation 8.1.5`, `symfony/http-kernel 8.1.5`, and `symfony/routing 8.1.5`.
+The resolved Symfony lock contains `symfony/event-dispatcher 8.1.5`, `symfony/http-foundation 8.1.12`, `symfony/http-kernel 8.1.12`, and `symfony/routing 8.2.0`. HTTP Foundation also had to move to 8.1.12 because HTTP Kernel 8.1.12 requires it. Composer changed no other package versions. This corrects the identified locked HTTP Kernel version; it does not establish exploitability or blanket dependency security clearance. Earlier Symfony timings used different inputs and are not directly comparable.
 
-The Laravel comparator lockfile now includes Laravel 13.40.0, patched Symfony HTTP Foundation and HTTP Kernel 8.1.11, MIME 8.1.10, and Routing 8.1.11. Earlier Laravel timing evidence was collected with a different dependency lockfile and is not directly comparable; collect a new controlled baseline before comparing timings.
+The Laravel comparator manifest and lockfile contain Laravel 13.44.1. Earlier Laravel timing evidence was collected with different dependency inputs and is not directly comparable; collect a new controlled baseline before comparing timings. Historical results are preserved.
 
 ### Common Scenarios
 

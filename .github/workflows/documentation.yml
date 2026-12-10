@@ -41,8 +41,17 @@ jobs:
         with:
           php-version: '8.4'
           extensions: intl
-          tools: composer:v2
+          tools: composer:2.11.3
           coverage: none
+
+      - name: Verify Composer release artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          composer_phar=$(readlink -f "$(type -P composer)")
+          test "$(command -v composer)" = "$(type -P composer)"
+          printf '%s  %s\n' 04f8b003da4e3a2459056591fbfebd02b4dc3e5adeb158616b90cf55a65113ec "$composer_phar" | sha256sum --check --status
+          "$composer_phar" --version --no-ansi | grep -Eq '^Composer version 2\.11\.3( |$)'
 
       - name: Verify PHP 8.4
         run: php -r 'if (PHP_VERSION_ID < 80400 || PHP_VERSION_ID >= 80500) { exit(1); }'
@@ -77,8 +86,27 @@ jobs:
           EVOLVEPHP_DOCS_PHP: php
         run: website/.venv/bin/python -m unittest discover -s website/tests -v
 
+      - name: Validate root Composer manifest and lockfile
+        shell: bash
+        run: |
+          set -euo pipefail
+          composer validate --strict --check-lock --no-plugins
+          sha256sum composer.lock > "$RUNNER_TEMP/root-lock.sha256"
+
+      - name: Audit locked root dependencies before install
+        shell: bash
+        run: |
+          set -euo pipefail
+          composer audit --locked --abandoned=fail --no-plugins --no-interaction
+          sha256sum --check --status "$RUNNER_TEMP/root-lock.sha256"
+
       - name: Install root Composer dependencies for documentation policy
-        run: composer install --no-interaction --no-progress --prefer-dist
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha256sum --check --status "$RUNNER_TEMP/root-lock.sha256"
+          composer install --no-interaction --no-progress --prefer-dist --no-scripts --no-plugins
+          sha256sum --check --status "$RUNNER_TEMP/root-lock.sha256"
 
       - name: Run repository documentation policy tests
         run: php vendor/bin/phpunit --configuration phpunit.xml.dist tests/Documentation

@@ -35,8 +35,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          composer_version=$(composer --version --no-ansi | awk '{print $3}')
-          php -r 'exit(version_compare($argv[1], "2.11.3", ">=") ? 0 : 1);' "$composer_version"
+          composer_phar=$(readlink -f "$(type -P composer)")
+          test "$(command -v composer)" = "$(type -P composer)"
+          printf '%s  %s\n' 04f8b003da4e3a2459056591fbfebd02b4dc3e5adeb158616b90cf55a65113ec "$composer_phar" | sha256sum --check --status
+          composer_version=$("$composer_phar" --version --no-ansi | awk '{print $3}')
+          test "$composer_version" = 2.11.3
           export COMPOSER_HOME="$RUNNER_TEMP/redis-consumer-home"
           export COMPOSER_CACHE_DIR="$RUNNER_TEMP/redis-consumer-cache"
           mkdir -p "$RUNNER_TEMP/redis-consumer"
@@ -61,8 +64,11 @@ jobs:
           }
           JSON
           composer update --working-dir="$RUNNER_TEMP/redis-consumer" --no-install --no-interaction --no-progress --prefer-dist --no-scripts --no-plugins
-          composer audit --working-dir="$RUNNER_TEMP/redis-consumer" --locked --abandoned=fail --no-plugins --no-interaction
+          composer validate --working-dir="$RUNNER_TEMP/redis-consumer" --strict --check-lock --no-plugins
           sha256sum "$RUNNER_TEMP/redis-consumer/composer.lock" > "$RUNNER_TEMP/redis-consumer-lock.sha256"
+          composer audit --working-dir="$RUNNER_TEMP/redis-consumer" --locked --abandoned=fail --no-plugins --no-interaction
+          sha256sum --check --status "$RUNNER_TEMP/redis-consumer-lock.sha256"
+          sha256sum --check --status "$RUNNER_TEMP/redis-consumer-lock.sha256"
           composer install --working-dir="$RUNNER_TEMP/redis-consumer" --no-interaction --no-progress --prefer-dist --no-scripts --no-plugins
           sha256sum --check --status "$RUNNER_TEMP/redis-consumer-lock.sha256"
           composer show --working-dir="$RUNNER_TEMP/redis-consumer" --locked symfony/cache

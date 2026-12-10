@@ -124,7 +124,7 @@ final class EvolvePhp2BenchmarkHarnessTest extends TestCase
         $this->assertSame('9c06a992d7f01cb7096a60b893f33a34aff7b2a86fba157c8b879d9ac55457a2', $budget['comparison_identity']['execution_environment_fingerprint']);
         $currentMatrixSha256 = hash_file('sha256', $matrixPath);
         $this->assertSame('a85fa3c4a3d0df02cafacaa576dec8b4f9050d90f4edb5cbce647d9f64e0e761', $budget['comparison_identity']['matrix_sha256']);
-        $this->assertSame('361d6b9ee64c555ea83f66a67f41cc18606de232d96f2c40924267caeb2ef9e4', $currentMatrixSha256);
+        $this->assertSame('a14a5bdb8f9d4ed5e32d766ae20fb37edc02877f85e293a1918a4333b4f69788', $currentMatrixSha256);
         $this->assertNotSame($budget['comparison_identity']['matrix_sha256'], $currentMatrixSha256);
         $this->assertSame($evolvePhpComparator['lock_sha256'], $budget['comparison_identity']['comparator_lock_sha256']);
         $this->assertSame(

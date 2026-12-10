@@ -21,7 +21,8 @@ final class EvolvePhp2RedisCompatibilitySecurityPolicyTest extends TestCase
         self::assertStringNotContainsString('php tools/validate-redis-compatibility.php --live', $workflow);
         self::assertStringContainsString('Live Redis compatibility suspended pending image assurance', $workflow);
         self::assertStringContainsString('tools: composer:2.11.3', $workflow);
-        self::assertStringContainsString('version_compare($argv[1], "2.11.3", ">=")', $workflow);
+        self::assertStringContainsString('test "$composer_version" = 2.11.3', $workflow);
+        self::assertStringContainsString('04f8b003da4e3a2459056591fbfebd02b4dc3e5adeb158616b90cf55a65113ec', $workflow);
     }
 
     public function testConsumerPolicyRejectsUnsafeMutations(): void
@@ -105,10 +106,18 @@ final class EvolvePhp2RedisCompatibilitySecurityPolicyTest extends TestCase
             $violations[] = 'resolve, audit, install order required';
         }
         $hashPosition = strpos($workflow, 'sha256sum "$RUNNER_TEMP/redis-consumer/composer.lock"');
-        $checkPosition = strpos($workflow, 'sha256sum --check --status "$RUNNER_TEMP/redis-consumer-lock.sha256"');
-        if ($hashPosition === false || $checkPosition === false
-            || !($positions['audit'] < $hashPosition && $hashPosition < $positions['install'] && $positions['install'] < $checkPosition)) {
-            $violations[] = 'audited lock must be verified after install';
+        $checkLine = 'sha256sum --check --status "$RUNNER_TEMP/redis-consumer-lock.sha256"';
+        $checkPositions = [];
+        $offset = 0;
+        while (($checkPosition = strpos($workflow, $checkLine, $offset)) !== false) {
+            $checkPositions[] = $checkPosition;
+            $offset = $checkPosition + strlen($checkLine);
+        }
+        if ($hashPosition === false || count($checkPositions) !== 3
+            || !($positions['update'] < $hashPosition && $hashPosition < $positions['audit']
+                && $positions['audit'] < $checkPositions[0] && $checkPositions[0] < $checkPositions[1]
+                && $checkPositions[1] < $positions['install'] && $positions['install'] < $checkPositions[2])) {
+            $violations[] = 'audited lock must be verified after audit, before install and after install';
         }
         foreach (['--no-install', '--no-scripts', '--no-plugins'] as $flag) {
             if (!str_contains($commands['update'], $flag)) {
