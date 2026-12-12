@@ -18,7 +18,9 @@ class MkDocsProposalTests(unittest.TestCase):
 
     def test_content_integrity(self):
         pages = list((DOCS / "next").rglob("*.md"))
-        self.assertEqual(30, len(pages))
+        self.assertEqual(31, len(pages))
+        self.assertTrue((DOCS / "next/packages/oauth-oidc-jwt.md").exists())
+        self.assertEqual(1, (ROOT / "mkdocs.yml").read_text(encoding="utf-8").count("next/packages/oauth-oidc-jwt.md"))
         self.assertTrue((DOCS / "next/packages/symfony-rate-limiter.md").exists())
         self.assertEqual(1, (ROOT / "mkdocs.yml").read_text(encoding="utf-8").count("next/packages/symfony-rate-limiter.md"))
         self.assertTrue((DOCS / "next/packages/redis.md").exists())
@@ -148,6 +150,20 @@ class MkDocsProposalTests(unittest.TestCase):
             self.assertIn(variable, guide)
             self.assertTrue(fixture.is_file())
             self.assertIn(variable, validator.read_text(encoding="utf-8"))
+
+    def test_oauth_oidc_jwt_optional_guide(self):
+        overview = (DOCS / "next/packages/overview.md").read_text(encoding="utf-8")
+        guide = DOCS / "next/packages/oauth-oidc-jwt.md"
+        fixture = ROOT.parent / "tools/fixtures/oauth-oidc-jwt-consumer.php"
+        validator = ROOT.parent / "tools/validate-oauth-oidc-jwt-compatibility.php"
+        self.assertIn("[OAuth 2.0, OIDC and JWT compatibility](oauth-oidc-jwt.md)", overview)
+        self.assertNotIn("| [oauth-oidc-jwt]", overview)
+        self.assertTrue(guide.is_file())
+        self.assertTrue(fixture.is_file())
+        self.assertTrue(validator.is_file())
+        text = guide.read_text(encoding="utf-8")
+        for value in ("league/oauth2-client:2.10.0", "lcobucci/jwt:5.7.0", "facile-it/php-openid-client:1.0.0", "web-token/jwt-library:4.3.1", "EVOLVE_OAUTH_OIDC_JWT_CONSUMER_AUTOLOAD", "PKCE", "nonce", "issuer", "audience", "Keycloak", "not live"):
+            self.assertIn(value, text)
     def test_relative_links(self):
         for page in DOCS.rglob("*.md"):
             text = page.read_text(encoding="utf-8")

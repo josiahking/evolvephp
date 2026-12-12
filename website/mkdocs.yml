@@ -41,6 +41,7 @@ nav:
       - Brick/Money: next/packages/brick-money.md
       - Ramsey UUID: next/packages/ramsey-uuid.md
       - Guzzle: next/packages/guzzle.md
+      - OAuth 2.0, OIDC and JWT: next/packages/oauth-oidc-jwt.md
       - Audit Log: next/packages/audit-log.md
       - Webhooks: next/packages/webhooks.md
       - API Keys: next/packages/api-keys.md
