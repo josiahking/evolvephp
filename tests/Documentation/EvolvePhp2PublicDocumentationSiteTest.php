@@ -33,13 +33,14 @@ final class EvolvePhp2PublicDocumentationSiteTest extends TestCase
             'website/docs/next/packages/brick-money.md',
             'website/docs/next/packages/ramsey-uuid.md',
             'website/docs/next/packages/guzzle.md',
+            'website/docs/next/packages/oauth-oidc-jwt.md',
             'website/docs/next/project/documentation-versioning.md',
             'website/docs/versions/index.md',
         ] as $path) {
             self::assertFileExists($this->root . '/' . $path, $path);
         }
 
-        self::assertCount(30, $this->nextPages());
+        self::assertCount(31, $this->nextPages());
         self::assertFileDoesNotExist($this->root . '/website/package.json');
         self::assertFileDoesNotExist($this->root . '/website/docusaurus.config.ts');
         self::assertFileDoesNotExist($this->root . '/website/docs/versions/2.0.0-alpha.1');
@@ -99,6 +100,8 @@ final class EvolvePhp2PublicDocumentationSiteTest extends TestCase
         self::assertStringContainsString('(monolog.md)', $this->read('website/docs/next/packages/overview.md'));
         self::assertSame(1, substr_count($config, 'next/packages/symfony-validator.md'));
         self::assertStringContainsString('(symfony-validator.md)', $this->read('website/docs/next/packages/overview.md'));
+        self::assertSame(1, substr_count($config, 'next/packages/oauth-oidc-jwt.md'));
+        self::assertStringContainsString('(oauth-oidc-jwt.md)', $this->read('website/docs/next/packages/overview.md'));
         self::assertStringNotContainsString('<<<<<<<', $config);
 
         foreach ($this->nextPages() as $path) {
@@ -196,6 +199,12 @@ final class EvolvePhp2PublicDocumentationSiteTest extends TestCase
             'GuzzleHttp\Psr7\Request',
         ];
         $seenOptionalGuzzleImports = [];
+        $optionalOAuthOidcJwtImports = [
+            'GuzzleHttp\Client',
+            'League\OAuth2\Client\Provider\GenericProvider',
+            'Nyholm\Psr7\Factory\Psr17Factory',
+        ];
+        $seenOptionalOAuthOidcJwtImports = [];
         foreach ($this->nextPages() as $path) {
             $content = file_get_contents($path);
             self::assertIsString($content);
@@ -243,6 +252,11 @@ final class EvolvePhp2PublicDocumentationSiteTest extends TestCase
                         $seenOptionalGuzzleImports[$symbol] = true;
                         continue;
                     }
+                    if (str_ends_with(str_replace(DIRECTORY_SEPARATOR, '/', $path), '/website/docs/next/packages/oauth-oidc-jwt.md')
+                        && in_array($symbol, $optionalOAuthOidcJwtImports, true)) {
+                        $seenOptionalOAuthOidcJwtImports[$symbol] = true;
+                        continue;
+                    }
                     self::assertTrue(
                         class_exists($symbol) || interface_exists($symbol)
                         || trait_exists($symbol) || enum_exists($symbol),
@@ -258,6 +272,7 @@ final class EvolvePhp2PublicDocumentationSiteTest extends TestCase
         self::assertEqualsCanonicalizing($optionalBrickMoneyImports, array_keys($seenOptionalBrickMoneyImports));
         self::assertEqualsCanonicalizing($optionalRamseyUuidImports, array_keys($seenOptionalRamseyUuidImports));
         self::assertEqualsCanonicalizing($optionalGuzzleImports, array_keys($seenOptionalGuzzleImports));
+        self::assertEqualsCanonicalizing($optionalOAuthOidcJwtImports, array_keys($seenOptionalOAuthOidcJwtImports));
         self::assertGreaterThanOrEqual(10, $checked);
     }
 
