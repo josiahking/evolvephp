@@ -134,7 +134,7 @@ definitions, such as duplicate check identifiers, invalid diagnostic
 identifiers, invalid caller-supplied extension declarations, or malformed
 explicitly supplied PHP versions, fail fast with standard exceptions.
 
-Current limitations: this foundation does not provide JSON output, arbitrary
+Current limitations: this foundation does not provide shell JSON output, arbitrary
 Composer dependency graph compatibility analysis, a Composer semver solver,
 extension version-constraint evaluation, environment inspection, route
 inspection, writable-path validation, Bridge validation, persistent-worker
@@ -172,7 +172,7 @@ continues to use the existing `ExecutionOrchestrator` lifecycle for CLI command
 failures.
 
 Current Doctor command adapter limitations: this layer does not provide argv
-parsing, TTY support, ANSI formatting, prompts, command help UI, JSON Doctor
+parsing, TTY support, ANSI formatting, prompts, command help UI, shell JSON Doctor
 output, arbitrary Composer dependency graph compatibility analysis, a Composer
 semver solver, extension version-constraint evaluation, route inspection,
 environment inspection, writable-path inspection, create-project, or generators.
@@ -214,7 +214,7 @@ Current shell behavior:
   are not automatically added by the shell entrypoint.
 
 Current limitations: there is no option parser, `--help` or help framework,
-JSON output, command listing or completion, arbitrary Composer dependency graph
+shell JSON output, command listing or completion, arbitrary Composer dependency graph
 compatibility analysis, Composer semver solving, extension version-constraint
 evaluation, route inspection, environment inspection, writable-path inspection,
 create-project support, generators, Bridge or Audit integration, or
@@ -248,3 +248,85 @@ into the package-owned shell Doctor. The shell Doctor remains limited to:
 2. current-project Composer-declared extension presence
 
 Route inspection remains deferred.
+
+## Opt-in Doctor security advisory evidence
+
+`Doctor\Security\AdvisoryCheck` implements `DoctorCheck` and uses the existing
+`DoctorRunner`. Each check evaluates one locally supplied `Advisory` against one
+explicit `Evidence` observation for `cli`, `web`, or `lock`. It never retrieves
+advisories, runs Composer, scans a host, or changes the deployment. The default
+Core binary and skeleton do not register security checks. Operators must supply
+their own dated advisory and runtime or lock evidence; a CLI observation cannot
+establish web-worker status. `PhpVersionCheck` still means language compatibility,
+not patch status.
+
+An advisory names its identifier, component kind and name, branch-specific fixed
+version, severity, source identifier, publication date, confidence, remediation
+guidance and optional extension, SAPI, or API conditions. Additional
+`fixedVersionsByBranch` entries supply independent branch fixes;
+`unaffectedBranches` must be explicit. An unlisted branch is `unknown`, never
+inferred unaffected from a different branch's fixed version. Observations carry
+the PHP runtime version separately from loaded extension versions, a declared
+PHP support matrix, extension-inventory completeness, API-use Booleans and
+optional build and deployment provenance. An empty support matrix is `unknown`;
+it does not establish end of life. A missing extension is `not_applicable` only
+when the inventory is complete. PHP support is checked against the PHP version,
+including when the advisory concerns an independently versioned extension.
+For a standalone `extension` observation, `version` names the extension and
+`phpVersion` must independently name the observed PHP runtime; without it the
+assessment is `unknown`.
+An explicitly observed standalone extension cannot be absent from a declared
+complete inventory. PHP observations must identify the PHP component and cannot
+declare a different `phpVersion`.
+
+Runtime context and SAPI must agree. A web result requires a recognized web SAPI
+(`fpm-fcgi`, `apache2handler`, `cgi-fcgi`, or `litespeed`) and an independently
+supplied, verified observation source and a current `observationDate`. Missing,
+stale, or future-dated verified web observations yield `unknown`. A CLI
+observation with a web target yields `unknown`. Composer assessments require `lock` context, a
+`lock` SAPI marker and an exact package identity; the output assesses the
+locked version only, even when a matching installed version was supplied.
+Lock evidence cannot establish runtime SAPI or extension conditions; those
+conditions yield `unknown` for an affected locked version. Unobserved API use
+yields `conditional_exposure`.
+Different installed and locked versions yield `unknown`. The caller must
+independently verify an advisory-specific backport tied to the observed
+version and build identity, and supply a verification reference. Backport build
+identities must contain non-whitespace text and match exactly. A vendor
+version string, claimed source or Boolean flag alone is insufficient.
+Advisory and evidence versions use numeric
+`major.minor.patch` values. Complex Composer constraints and nonnumeric versions
+need external evaluation; this adapter does not parse them. Advisory evidence
+older than the configured maximum age (90 days by default), future dated,
+missing, or duplicated yields `unknown`. An installed dependency version that
+differs from the supplied lock version also yields `unknown`.
+
+| Classification | Doctor status | Meaning |
+| --- | --- | --- |
+| `vulnerable` | FAIL | An applicable observed version precedes the fix. |
+| `patched` | PASS | Fixed version or explicitly verified matching backport. |
+| `end_of_life` | FAIL | Observed PHP branch is outside a supplied non-empty supported-branch matrix. |
+| `conditional_exposure` | WARNING | Affected API exposure is not established. |
+| `not_applicable` | PASS | Branch, extension, SAPI, or API condition excludes exposure. |
+| `unknown` | WARNING | Evidence or branch coverage is missing, stale, contradictory, or unverifiable. |
+
+`Doctor\Security\ReportJson::encode($report)` produces a deterministic,
+schema-versioned JSON document for a report composed only of classified security
+findings. Each finding contains `identifier`, `status`, `classification`,
+`message`, nullable `remediation`, assessed target and advisory component,
+advisory source/date/severity/confidence, observed component and its version,
+PHP version where relevant,
+observation date, inventory completeness and sanitized provenance, including an accepted backport
+verification reference, in runner order. It also carries
+`security_assessment` (`bounded` or `incomplete`) and
+`security_certified: false`. An empty report or one with unknown or conditional
+findings is incomplete even though ordinary `DoctorReport::successful()` remains
+true without a FAIL. Security checks use fixed wording and never render supplied
+build identity, deployment data or raw advisory guidance. The existing shell
+command remains human-readable and rejects all arguments, including `--json`.
+The top-level `component` is the assessed advisory component;
+`evidence.component` identifies the actual observation. For mismatched Composer
+packages or standalone extensions, classification remains `unknown` and
+`evidence.observed_version` is `null`, so an unrelated version is never
+attributed to the assessed component. When a PHP runtime inventory supplies the
+assessed extension version, `evidence.component` names that extension.

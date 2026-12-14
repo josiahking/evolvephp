@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Evolve\Core\Doctor;
 
+use Evolve\Core\Doctor\Security\Advisory;
+use Evolve\Core\Doctor\Security\Classification;
+use Evolve\Core\Doctor\Security\Evidence;
 use InvalidArgumentException;
 
 final readonly class DoctorFinding
@@ -13,6 +16,11 @@ final readonly class DoctorFinding
         private DoctorStatus $status,
         private string $message,
         private ?string $remediation = null,
+        private ?Classification $classification = null,
+        private ?Advisory $advisory = null,
+        private ?Evidence $evidence = null,
+        private ?string $assessedTarget = null,
+        private bool $backportAccepted = false,
     ) {
         self::assertValidIdentifier($identifier);
 
@@ -57,5 +65,30 @@ final readonly class DoctorFinding
     public function remediation(): ?string
     {
         return $this->remediation;
+    }
+
+    public function classification(): ?Classification
+    {
+        return $this->classification;
+    }
+
+    public function advisory(): ?Advisory
+    {
+        return $this->advisory;
+    }
+
+    public function evidence(): ?Evidence
+    {
+        return $this->evidence;
+    }
+
+    public function assessedTarget(): ?string
+    {
+        return $this->assessedTarget;
+    }
+
+    public function backportAccepted(): bool
+    {
+        return $this->backportAccepted;
     }
 }
