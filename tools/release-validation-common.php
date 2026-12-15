@@ -555,6 +555,56 @@ function loadSkeletonLockedPackageRepositoryPackages(string $root): array
 }
 
 /**
+ * Reference application development closure; kept separate from the default skeleton closure.
+ *
+ * @return list<array<string, mixed>>
+ */
+function loadModularReferenceLockedPackageRepositoryPackages(string $root): array
+{
+    $manifest = readJsonFile(joinPaths($root, 'examples/modular-ordering/composer.json'), 'modular reference composer.json');
+    $locked = lockedPackageRepositoryPackagesByName($root, true);
+    $selected = [];
+    $queue = [];
+
+    foreach (loadSkeletonLockedPackageRepositoryPackages($root) as $package) {
+        $queue[] = $package['name'];
+    }
+    foreach (['require', 'require-dev'] as $section) {
+        if (!isset($manifest[$section]) || !is_array($manifest[$section])) {
+            releaseValidationFail('Modular reference ' . $section . ' must be an object.');
+        }
+        foreach (array_keys($manifest[$section]) as $name) {
+            if (is_string($name) && isSkeletonExternalPackageName($name)) {
+                $queue[] = $name;
+            }
+        }
+    }
+
+    while ($queue !== []) {
+        $name = array_shift($queue);
+        if (!is_string($name) || isset($selected[$name])) {
+            continue;
+        }
+        if (!isset($locked[$name]) || !is_dir(joinPaths($root, 'vendor/' . $name))) {
+            releaseValidationFail('Modular reference locked dependency is missing locally: ' . $name);
+        }
+        $selected[$name] = $locked[$name];
+        $requires = $locked[$name]['require'] ?? [];
+        if (!is_array($requires)) {
+            releaseValidationFail('Modular reference locked dependency has invalid requirements: ' . $name);
+        }
+        foreach (array_keys($requires) as $dependency) {
+            if (is_string($dependency) && isSkeletonExternalPackageName($dependency)) {
+                $queue[] = $dependency;
+            }
+        }
+    }
+    ksort($selected);
+
+    return array_values($selected);
+}
+
+/**
  * @return list<array<string, mixed>>
  */
 function loadLockedPackageRepositoryPackages(string $root, bool $includeDev = false): array

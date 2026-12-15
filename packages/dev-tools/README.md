@@ -4,6 +4,10 @@ Development-time generators and tooling for EvolvePHP 2 applications.
 
 This package remains development-only.
 
+## Optional modular module scaffold
+
+`module:new Billing` retains the minimal three-file output. Run `module:new Billing --profile=modular` to add four application-owned guidance files under `Contracts/`, `Application/`, `Domain/` and `Infrastructure/`. Put public contracts in `Contracts/`; keep infrastructure as internal implementation. The command reports all seven files, refuses collisions and does not load or enable the module. Invalid or duplicate profile options return usage exit 2 without writing files. `plugin:new` is unchanged.
+
 ## Package
 
 `evolvephp/dev-tools`

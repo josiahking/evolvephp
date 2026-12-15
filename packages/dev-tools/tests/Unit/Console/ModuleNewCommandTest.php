@@ -73,6 +73,68 @@ final class ModuleNewCommandTest extends TestCase
         self::assertSame('Created module app/audit-log.', $output->lines()[0]);
     }
 
+    public function testExplicitModularProfileAddsOnlyFourGuidanceFiles(): void
+    {
+        $output = new RecordingCommandOutput();
+        $result = (new ModuleNewCommand($this->projectRoot))->execute(new CommandInput(['Billing', '--profile=modular']), $output);
+
+        self::assertSame(0, $result->exitCode());
+        self::assertSame([
+            'Created module app/billing.',
+            'src/Modules/Billing/BillingModule.php',
+            'src/Modules/Billing/module.php',
+            'tests/Modules/Billing/BillingModuleTest.php',
+            'src/Modules/Billing/Contracts/README.md',
+            'src/Modules/Billing/Application/README.md',
+            'src/Modules/Billing/Domain/README.md',
+            'src/Modules/Billing/Infrastructure/README.md',
+        ], $output->lines());
+        self::assertSame([], $output->errorLines());
+        $expectedFiles = array_slice($output->lines(), 1);
+        sort($expectedFiles);
+        self::assertSame($expectedFiles, $this->projectFiles());
+        $this->assertFileContains('src/Modules/Billing/Contracts/README.md', 'public contracts');
+        $this->assertFileContains('src/Modules/Billing/Infrastructure/README.md', 'internal implementation');
+    }
+
+    /** @param list<string> $tokens */
+    #[DataProvider('invalidProfiles')]
+    public function testInvalidProfilesDoNotWriteFiles(array $tokens): void
+    {
+        $output = new RecordingCommandOutput();
+        $result = (new ModuleNewCommand($this->projectRoot))->execute(new CommandInput($tokens), $output);
+
+        self::assertSame(2, $result->exitCode());
+        self::assertSame([], $output->lines());
+        self::assertSame(['Usage: module:new <StudlyName> [--profile=modular]'], $output->errorLines());
+        self::assertSame([], $this->projectFiles());
+    }
+
+    /** @return iterable<string, array{list<string>}> */
+    public static function invalidProfiles(): iterable
+    {
+        yield 'unknown' => [['Billing', '--profile=enterprise']];
+        yield 'duplicate' => [['Billing', '--profile=modular', '--profile=modular']];
+        yield 'empty' => [['Billing', '--profile=']];
+        yield 'split option' => [['Billing', '--profile', 'modular']];
+        yield 'option before name' => [['--profile=modular', 'Billing']];
+    }
+
+    public function testModularProfileCollisionPreventsAllWrites(): void
+    {
+        $existing = $this->projectPath('src/Modules/Billing/Domain/README.md');
+        self::assertTrue(mkdir(dirname($existing), 0777, true));
+        self::assertSame(8, file_put_contents($existing, 'existing'));
+
+        $output = new RecordingCommandOutput();
+        $result = (new ModuleNewCommand($this->projectRoot))->execute(new CommandInput(['Billing', '--profile=modular']), $output);
+
+        self::assertSame(1, $result->exitCode());
+        self::assertSame(['Refusing to overwrite existing file: src/Modules/Billing/Domain/README.md'], $output->errorLines());
+        self::assertSame(['src/Modules/Billing/Domain/README.md'], $this->projectFiles());
+        self::assertSame('existing', file_get_contents($existing));
+    }
+
     /**
      * @param list<string> $tokens
      */

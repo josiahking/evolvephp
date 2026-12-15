@@ -109,6 +109,17 @@ final class SkeletonProjectValidator
             'tests/Modules/Billing/BillingModuleTest.php',
             '',
         )), '');
+        $this->assertCommand('[7/13] Running generated module:new', $application, ['module:new', 'Inventory', '--profile=modular'], 0, implode(PHP_EOL, [
+            'Created module app/inventory.',
+            'src/Modules/Inventory/InventoryModule.php',
+            'src/Modules/Inventory/module.php',
+            'tests/Modules/Inventory/InventoryModuleTest.php',
+            'src/Modules/Inventory/Contracts/README.md',
+            'src/Modules/Inventory/Application/README.md',
+            'src/Modules/Inventory/Domain/README.md',
+            'src/Modules/Inventory/Infrastructure/README.md',
+            '',
+        ]), '');
 
         $this->stage('[8/13] Running generated plugin:new');
         $this->assertCommand('[8/13] Running generated plugin:new', $application, array('plugin:new', 'Cache'), 0, implode(PHP_EOL, array(
@@ -132,9 +143,17 @@ final class SkeletonProjectValidator
         $this->validateModuleSdkConsumer($root, $application, $temp, $composer, $offlineVendorRepository, $lockedVendorPackages);
         $this->stage('[9/13] Validating explicit first-party module installation');
         $this->validateFirstPartyModules($root, $application, $temp, $composer);
+        $this->stage('[9/13] Validating modular reference source consumer');
+        $this->validateModularReferenceConsumer($root, $temp, $composer);
         $this->stage('[10/13] Running collision and traversal checks');
         $this->assertCommand('[10/13] Running collision and traversal checks', $application, array('module:new', 'Billing'), 1, '', 'Refusing to overwrite existing file: src/Modules/Billing/BillingModule.php' . PHP_EOL);
         $this->assertCommand('[10/13] Running collision and traversal checks', $application, array('plugin:new', 'Cache'), 1, '', 'Refusing to overwrite existing file: src/Plugins/Cache/CachePlugin.php' . PHP_EOL);
+        $this->assertCommand('[10/13] Running collision and traversal checks', $application, ['module:new', 'Inventory', '--profile=modular'], 1, '', 'Refusing to overwrite existing file: src/Modules/Inventory/InventoryModule.php' . PHP_EOL);
+        $this->assertCommand('[10/13] Running collision and traversal checks', $application, ['module:new', 'Rejected', '--profile=unknown'], 2, '', 'Usage: module:new <StudlyName> [--profile=modular]' . PHP_EOL);
+        $this->assertCommand('[10/13] Running collision and traversal checks', $application, ['module:new', 'Rejected', '--profile=modular', '--profile=modular'], 2, '', 'Usage: module:new <StudlyName> [--profile=modular]' . PHP_EOL);
+        if (file_exists(joinPaths($application, 'src/Modules/Rejected'))) {
+            releaseValidationFail('Invalid modular profile created an application module.');
+        }
         $this->assertCommand('[10/13] Running collision and traversal checks', $application, array('module:new', '../Escape'), 2, '', 'Usage: module:new <StudlyName>' . PHP_EOL);
         $this->assertCommand('[10/13] Running collision and traversal checks', $application, array('plugin:new', '..\\Escape'), 2, '', 'Usage: plugin:new <StudlyName>' . PHP_EOL);
         $this->assertNoGeneratedFileOutsideApplication($temp, $application);
@@ -142,6 +161,82 @@ final class SkeletonProjectValidator
         $this->assertCommand('[10/13] Running collision and traversal checks', $application, array(), 2, '', 'No command was specified.' . PHP_EOL);
         $this->assertCommand('[10/13] Running collision and traversal checks', $application, array('missing'), 2, '', 'Command "missing" was not found.' . PHP_EOL);
         $this->assertCommand('[10/13] Running collision and traversal checks', $application, array('route:list', '--json'), 2, '', 'The route:list command does not accept arguments or options.' . PHP_EOL);
+    }
+
+    private function validateModularReferenceConsumer(string $root, ReleaseValidationTemporaryDirectory $temp, ?string $composer): void
+    {
+        $source = joinPaths($root, 'examples/modular-ordering');
+        $application = $temp->child('modular-reference');
+        $this->copyDirectory($source, $application);
+        $manifestPath = joinPaths($application, 'composer.json');
+        $manifest = readJsonFile($manifestPath, 'modular reference composer.json');
+        if (!is_array($manifest) || !is_array($manifest['require-dev'] ?? null)
+            || ($manifest['require-dev']['deptrac/deptrac'] ?? null) !== '4.7.3') {
+            releaseValidationFail('Modular reference must pin Deptrac 4.7.3 in development requirements.');
+        }
+        $packages = loadModularReferenceLockedPackageRepositoryPackages($root);
+        $offlineRoot = $this->prepareOfflineVendorRepository(
+            $root,
+            new ReleaseValidationTemporaryDirectory($temp->child('modular-reference-repository')),
+            $packages,
+        );
+        $manifest['repositories'] = [
+            ['packagist.org' => false],
+            $this->frameworkRepository($root),
+            $this->vendorRepository($offlineRoot, $packages),
+        ];
+        if (file_put_contents($manifestPath, json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . PHP_EOL) === false) {
+            releaseValidationFail('Unable to write temporary modular reference manifest.');
+        }
+        $environment = $this->composerEnvironment($temp);
+        $this->runner->mustRun(withComposerCommand([
+            'install', '--no-interaction', '--no-progress', '--no-ansi', '--no-scripts',
+        ], $composer), $application, $environment, 'Installing modular reference development dependencies');
+        if (!is_dir(joinPaths($application, 'vendor/deptrac/deptrac'))
+            || !is_file(joinPaths($application, 'vendor/bin/deptrac'))
+            || !is_dir(joinPaths($application, 'vendor/evolvephp/core'))) {
+            releaseValidationFail('Modular reference development install is incomplete.');
+        }
+        $this->runner->mustRun(
+            [PHP_BINARY, 'vendor/bin/phpunit', '--configuration', 'phpunit.xml.dist'],
+            $application,
+            $environment,
+            'Testing modular reference consumer',
+        );
+        $this->runner->mustRun(
+            [PHP_BINARY, 'tools/check-architecture.php'],
+            $application,
+            $environment,
+            'Checking modular reference architecture',
+        );
+        $demo = $this->runner->mustRun(
+            [PHP_BINARY, 'bin/order.php'],
+            $application,
+            $environment,
+            'Running modular reference order',
+        );
+        if ($demo->stdout !== 'book x2 = 5000 cents' . PHP_EOL || $demo->stderr !== '') {
+            releaseValidationFail('Modular reference order output does not match the source candidate.');
+        }
+
+        removeDirectory(joinPaths($application, 'vendor'), $application);
+        $this->runner->mustRun(withComposerCommand([
+            'install', '--no-dev', '--no-interaction', '--no-progress', '--no-ansi', '--no-scripts',
+        ], $composer), $application, $environment, 'Installing modular reference production dependencies');
+        foreach (['vendor/deptrac/deptrac', 'vendor/phpunit/phpunit'] as $devPath) {
+            if (file_exists(joinPaths($application, $devPath))) {
+                releaseValidationFail('Modular reference production install contains a development dependency: ' . $devPath);
+            }
+        }
+        $demo = $this->runner->mustRun(
+            [PHP_BINARY, 'bin/order.php'],
+            $application,
+            $environment,
+            'Running modular reference production order',
+        );
+        if ($demo->stdout !== 'book x2 = 5000 cents' . PHP_EOL || $demo->stderr !== '') {
+            releaseValidationFail('Modular reference production order output is invalid.');
+        }
     }
 
     /**
@@ -757,6 +852,10 @@ final class SkeletonProjectValidator
     {
         echo $message . PHP_EOL;
     }
+}
+
+if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') !== __FILE__) {
+    return;
 }
 
 try {

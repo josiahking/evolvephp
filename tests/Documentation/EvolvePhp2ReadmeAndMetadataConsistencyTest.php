@@ -35,6 +35,7 @@ final class EvolvePhp2ReadmeAndMetadataConsistencyTest extends TestCase
                 'benchmarks/results/README.md',
                 'compat/legacy-http-client/README.md',
                 'docs/rfcs/README.md',
+                'examples/modular-ordering/README.md',
                 'packages/README.md',
             'packages/ai/README.md',
                 'packages/api-keys/README.md',

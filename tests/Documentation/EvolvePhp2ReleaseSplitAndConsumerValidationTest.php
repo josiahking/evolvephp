@@ -1898,6 +1898,25 @@ final class EvolvePhp2ReleaseSplitAndConsumerValidationTest extends TestCase
         );
     }
 
+    public function testModularReferenceHasSeparateOfflineDevClosureAndSourceConsumer(): void
+    {
+        require_once $this->path('tools/release-validation-common.php');
+
+        $default = array_column(loadSkeletonLockedPackageRepositoryPackages($this->root), 'name');
+        $reference = array_column(loadModularReferenceLockedPackageRepositoryPackages($this->root), 'name');
+        $this->assertNotContains('deptrac/deptrac', $default);
+        $this->assertContains('deptrac/deptrac', $reference);
+        $this->assertContains('phpunit/phpunit', $reference);
+        $this->assertContains('psr/container', $reference);
+        $this->assertSame('4.7.3', $this->readJsonFile('examples/modular-ordering/composer.json')['require-dev']['deptrac/deptrac']);
+
+        $validator = $this->readProjectFile('tools/validate-skeleton-project.php');
+        $this->assertStringContainsString('validateModularReferenceConsumer', $validator);
+        $this->assertStringContainsString('examples/modular-ordering', $validator);
+        $this->assertStringContainsString('tools/check-architecture.php', $validator);
+        $this->assertStringContainsString('bin/order.php', $validator);
+    }
+
     public function testSkeletonValidatorDocumentsRealOfflineCreateProjectContract(): void
     {
         $content = $this->readProjectFile('tools/validate-skeleton-project.php');
