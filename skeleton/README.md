@@ -66,6 +66,15 @@ Development-only module and plugin starter commands are provided through
 `src/Plugins/Cache/`. Generated files remain application-owned and are not
 auto-enabled.
 
+For an optional modular layout, run `module:new Billing --profile=modular`.
+This preserves the three starter files and adds four application-owned README
+files in `Contracts/`, `Application/`, `Domain/` and `Infrastructure/`. Put
+public contracts in `Contracts/` and keep infrastructure as internal
+implementation. The profile does not create business interfaces or change
+explicit module composition. See `AGENTS.md` for application development
+guidance and `examples/modular-ordering` for a source-preview two-module
+example. Invalid or duplicate profile options fail before writing files.
+
 The skeleton includes a small PHPUnit application test harness so generated
 starter tests can run through:
 

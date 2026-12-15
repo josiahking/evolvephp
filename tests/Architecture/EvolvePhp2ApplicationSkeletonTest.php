@@ -52,6 +52,7 @@ final class EvolvePhp2ApplicationSkeletonTest extends TestCase
     {
         foreach (array(
             'skeleton/.github/PULL_REQUEST_TEMPLATE.md',
+            'skeleton/AGENTS.md',
             'skeleton/composer.json',
             'skeleton/README.md',
             'skeleton/LICENSE.md',
@@ -69,6 +70,7 @@ final class EvolvePhp2ApplicationSkeletonTest extends TestCase
         $this->assertSame(
             array(
                 '.github/PULL_REQUEST_TEMPLATE.md',
+                'AGENTS.md',
                 'LICENSE.md',
                 'README.md',
                 'bin/evolve',

@@ -25,8 +25,12 @@ final readonly class ComponentScaffoldGenerator
     /**
      * @return array{identifier: string, paths: list<string>}
      */
-    public function generateModule(string $name): array
+    public function generateModule(string $name, string $profile = 'default'): array
     {
+        if ($profile !== 'default' && $profile !== 'modular') {
+            throw new InvalidArgumentException('Unsupported module profile.');
+        }
+
         $identifier = self::identifierFor($name);
         $paths = [
             'src/Modules/' . $name . '/' . $name . 'Module.php',
@@ -34,13 +38,35 @@ final readonly class ComponentScaffoldGenerator
             'tests/Modules/' . $name . '/' . $name . 'ModuleTest.php',
         ];
 
-        $this->writeAll([
+        $files = [
             $paths[0] => $this->moduleClass($name),
             $paths[1] => $this->moduleDefinition($name, $identifier),
             $paths[2] => $this->moduleTest($name),
-        ]);
+        ];
+
+        if ($profile === 'modular') {
+            foreach ($this->modularGuidance($name) as $path => $content) {
+                $paths[] = $path;
+                $files[$path] = $content;
+            }
+        }
+
+        $this->writeAll($files);
 
         return ['identifier' => $identifier, 'paths' => $paths];
+    }
+
+    /** @return array<string, string> */
+    private function modularGuidance(string $name): array
+    {
+        $root = 'src/Modules/' . $name . '/';
+
+        return [
+            $root . 'Contracts/README.md' => "# {$name} public contracts\n\nPut the module's public interfaces and value types here. Other modules may depend on them only when their descriptors declare that dependency. Do not expose internal implementations.\n",
+            $root . 'Application/README.md' => "# {$name} application\n\nPlace use cases and orchestration here. Depend on public contracts through constructor injection. Validate application inputs and test rejection paths.\n",
+            $root . 'Domain/README.md' => "# {$name} domain\n\nKeep business rules and invariants here. Avoid infrastructure and cross-module implementation dependencies.\n",
+            $root . 'Infrastructure/README.md' => "# {$name} infrastructure\n\nPlace internal implementation adapters here. Keep credentials and tenant boundaries explicit; test denial and failure paths.\n",
+        ];
     }
 
     /**

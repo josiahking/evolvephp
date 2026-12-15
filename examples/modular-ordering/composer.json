@@ -1,0 +1,33 @@
+{
+    "name": "evolvephp/modular-ordering-example",
+    "description": "Source-preview modular EvolvePHP application example.",
+    "type": "project",
+    "license": "BSD-3-Clause",
+    "require": {
+        "php": "^8.4",
+        "evolvephp/contracts": "^2.0",
+        "evolvephp/core": "^2.0",
+        "evolvephp/module": "^2.0",
+        "psr/container": "^2.0"
+    },
+    "require-dev": {
+        "deptrac/deptrac": "4.7.3",
+        "phpunit/phpunit": "^13.2"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit --configuration phpunit.xml.dist",
+        "architecture:check": "@php tools/check-architecture.php"
+    },
+    "minimum-stability": "beta",
+    "prefer-stable": true
+}

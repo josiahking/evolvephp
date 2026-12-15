@@ -35,15 +35,22 @@ final readonly class ModuleNewCommand implements Command
     public function execute(CommandInput $input, CommandOutput $output): CommandResult
     {
         $tokens = $input->tokens();
+        $profileRequested = in_array('--profile=modular', $tokens, true)
+            || count(array_filter($tokens, static fn(string $token): bool => str_starts_with($token, '--profile'))) > 0;
 
-        if (count($tokens) !== 1 || ! ComponentScaffoldGenerator::isValidName($tokens[0])) {
-            $output->writeError('Usage: module:new <StudlyName>');
+        if (
+            (count($tokens) !== 1 && !(count($tokens) === 2 && $tokens[1] === '--profile=modular'))
+            || ! ComponentScaffoldGenerator::isValidName($tokens[0])
+        ) {
+            $output->writeError($profileRequested
+                ? 'Usage: module:new <StudlyName> [--profile=modular]'
+                : 'Usage: module:new <StudlyName>');
 
             return new CommandResult(2);
         }
 
         try {
-            $scaffold = $this->generator->generateModule($tokens[0]);
+            $scaffold = $this->generator->generateModule($tokens[0], count($tokens) === 2 ? 'modular' : 'default');
         } catch (RuntimeException $exception) {
             $output->writeError($exception->getMessage());
 
