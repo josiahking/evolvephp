@@ -11,13 +11,13 @@
 
 Do not disclose security vulnerabilities through public GitHub issues, public discussions or public pull requests.
 
-Report suspected vulnerabilities privately to the maintainer using the public repository contact details currently listed in `composer.json`:
+Report suspected vulnerabilities privately. The maintainer email fallback is the public repository contact currently listed in `composer.json`:
 
 ```text
 josiahaccounts@gmail.com
 ```
 
-GitHub private vulnerability reporting is an option only if it is enabled for this repository; its activation has not been verified. If available, prefer that private channel. Otherwise, use the maintainer email above. Do not send undisclosed exploit details through a public channel.
+Prefer GitHub private vulnerability reporting when available for this repository. If that channel is unavailable, use the maintainer email above. Repository settings may change, so availability should be checked when reporting. Do not send undisclosed exploit details through a public channel.
 
 ## What to include
 

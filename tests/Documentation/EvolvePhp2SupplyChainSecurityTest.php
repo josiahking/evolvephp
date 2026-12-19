@@ -64,12 +64,25 @@ final class EvolvePhp2SupplyChainSecurityTest extends TestCase
         $job = $this->extractJob($this->readProjectFile('.github/workflows/quality.yml'), 'benchmark-policy');
         $this->assertStringContainsString('PH11-9-7-BENCH-DOCTRINE-20261210', $job);
         $this->assertStringContainsString('2027-03-10', $job);
+        $this->assertStringContainsString('expires at a dedicated PHPBench modernization review or 2027-03-10 UTC, whichever occurs first', $job);
+        $this->assertStringNotContainsString('expires at Phase 11.9.9 acceptance', $job);
         $this->assertStringContainsString('phpbench/phpbench', $job);
         $this->assertStringContainsString('doctrine/annotations', $job);
         $this->assertStringContainsString('composer audit --working-dir=benchmarks --locked --abandoned=fail', $job);
         $this->assertStringContainsString('$manifest["config"]["policy"]["abandoned"]["ignore"] = $expected;', $job);
         $this->assertBefore('composer audit --working-dir=benchmarks --locked', 'composer audit --working-dir="$audit_dir" --locked', $job);
         $this->assertBefore('PH11-9-7-BENCH-DOCTRINE-20261210', 'composer install --working-dir=benchmarks', $job);
+    }
+
+    public function testBenchmarkExceptionDocumentationUsesTheApprovedExpiry(): void
+    {
+        foreach (['DEVELOPMENT.md', 'benchmarks/README.md'] as $path) {
+            $content = $this->readProjectFile($path);
+            $this->assertStringContainsString('expires at the earlier of a dedicated PHPBench modernization review or March 10, 2027 (UTC hard cutoff)', $content, $path);
+            $this->assertStringContainsString('Remove the exception sooner when PHPBench no longer requires Doctrine Annotations', $content, $path);
+            $this->assertStringContainsString('Expiry does not automatically authorize renewal', $content, $path);
+            $this->assertStringNotContainsString('Phase 11.9.9 acceptance', $content, $path);
+        }
     }
 
     public function testBenchmarkAuditDispositionRejectsUnexpectedFindings(): void
