@@ -25,9 +25,9 @@ final class EvolvePhp2SecurityResponsePolicyTest extends TestCase
     {
         $policy = $this->read('SECURITY.md');
 
-        self::assertMatchesRegularExpression('/GitHub private vulnerability reporting.*only if.*enabled.*not.*verified/is', $policy);
+        self::assertMatchesRegularExpression('/prefer GitHub private vulnerability reporting when available.*if.*unavailable.*maintainer email/is', $policy);
         self::assertMatchesRegularExpression('/no guaranteed response time.*no guaranteed remediation time.*no service-level agreement/is', $policy);
-        self::assertDoesNotMatchRegularExpression('/GitHub private vulnerability reporting is enabled|guaranteed (?:response|remediation) within/i', $policy);
+        self::assertDoesNotMatchRegularExpression('/activation has not been verified|GitHub private vulnerability reporting is (?:enabled|always available)|GitHub private vulnerability reporting will always be available|guaranteed (?:response|remediation) within/i', $policy);
     }
 
     public function testConfidentialTriageUsesEvidenceAndKeepsDisclosureCoordinated(): void

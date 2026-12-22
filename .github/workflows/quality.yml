@@ -181,7 +181,7 @@ jobs:
             $manifest = json_decode(file_get_contents("benchmarks/composer.json"), true, 512, JSON_THROW_ON_ERROR);
             $expected = ["doctrine/annotations" => [
                 "constraint" => "2.0.2", "on-block" => false, "on-audit" => true,
-                "reason" => "PH11-9-7-BENCH-DOCTRINE-20261210: benchmark development dependency via phpbench/phpbench 1.7.0; expires at Phase 11.9.9 acceptance or 2027-03-10, whichever occurs first"
+                "reason" => "PH11-9-7-BENCH-DOCTRINE-20261210: benchmark development dependency via phpbench/phpbench 1.7.0; expires at a dedicated PHPBench modernization review or 2027-03-10 UTC, whichever occurs first"
             ]];
             $manifest["config"]["policy"]["abandoned"]["ignore"] = $expected;
             file_put_contents($argv[1], json_encode($manifest, JSON_THROW_ON_ERROR));
